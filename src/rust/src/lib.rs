@@ -1,10 +1,11 @@
 use arrow_ipc::writer::StreamWriter;
 use extendr_api::prelude::*;
 use futures::TryStreamExt;
+use std::pin::Pin;
 
-// ExecutableQuery and QueryBase are required as trait bounds for
-// .execute(), .only_if(), .limit(), and .select() on query builders.
-use lancedb::query::{ExecutableQuery, FullTextSearchQuery, QueryBase, Select};
+use lancedb::index::scalar::FullTextSearchQuery;
+use lancedb::query::{ExecutableQuery, QueryBase, Select};
+use lancedb::rerankers::NormalizeMethod;
 
 mod runtime;
 use runtime::get_runtime;
@@ -13,11 +14,11 @@ use runtime::get_runtime;
 // Connection wrapper
 // ---------------------------------------------------------------------------
 
-/// An opaque handle to a LanceDB connection.
 struct LanceConnection {
     inner: lancedb::Connection,
 }
 
+#[extendr]
 impl LanceConnection {
     fn uri(&self) -> String {
         self.inner.uri().to_string()
@@ -64,6 +65,9 @@ struct LanceTable {
     inner: lancedb::Table,
 }
 
+#[extendr]
+impl LanceTable {}
+
 /// Open an existing table by name.
 #[extendr]
 fn rust_open_table(conn: &LanceConnection, name: &str) -> ExternalPtr<LanceTable> {
@@ -89,7 +93,7 @@ fn rust_create_table(
 
     let mut builder = conn.inner.create_table(name, Box::new(batch_reader));
     if mode == "overwrite" {
-        builder = builder.mode(lancedb::connection::CreateTableMode::Overwrite);
+        builder = builder.mode(lancedb::database::CreateTableMode::Overwrite);
     }
 
     let table = rt
@@ -189,11 +193,6 @@ fn rust_update_rows(table: &LanceTable, where_clause: &str, columns_json: &str) 
 }
 
 /// Merge insert (upsert) data into a table.
-/// `on_columns`: column names to join on
-/// `ipc_bytes`: new data as Arrow IPC stream
-/// `when_matched_update_all`: update all columns on match
-/// `when_not_matched_insert_all`: insert new rows when not matched
-/// `when_not_matched_by_source_delete`: delete target rows not in source
 #[extendr]
 fn rust_merge_insert(
     table: &LanceTable,
@@ -212,13 +211,13 @@ fn rust_merge_insert(
     let mut builder = table.inner.merge_insert(&on_refs);
 
     if when_matched_update_all {
-        builder = builder.when_matched_update_all(None);
+        builder.when_matched_update_all(None);
     }
     if when_not_matched_insert_all {
-        builder = builder.when_not_matched_insert_all();
+        builder.when_not_matched_insert_all();
     }
     if when_not_matched_by_source_delete {
-        builder = builder.when_not_matched_by_source_delete(None);
+        builder.when_not_matched_by_source_delete(None);
     }
 
     rt.block_on(builder.execute(Box::new(batch_reader)))
@@ -239,15 +238,6 @@ fn parse_distance_type(metric: &str) -> lancedb::DistanceType {
 }
 
 /// Create an index on the table with full configuration.
-///
-/// `index_type`: "auto", "btree", "bitmap", "label_list", "fts",
-///               "ivf_pq", "ivf_flat", "ivf_hnsw_pq", "ivf_hnsw_sq"
-/// `config_json`: JSON object with type-specific configuration:
-///   Vector indices: metric, num_partitions, num_sub_vectors, num_bits,
-///                   sample_rate, max_iterations, m, ef_construction
-///   FTS indices:    with_position, base_tokenizer, language, stem,
-///                   remove_stop_words, ascii_folding, max_token_length,
-///                   lower_case
 #[extendr]
 fn rust_create_index(
     table: &LanceTable,
@@ -266,7 +256,6 @@ fn rust_create_index(
         .unwrap_or("l2");
     let dist = parse_distance_type(metric_str);
 
-    // Helper closures for reading optional config values
     let get_u32 = |key: &str| -> Option<u32> {
         cfg.get(key).and_then(|v| v.as_u64()).map(|n| n as u32)
     };
@@ -284,7 +273,7 @@ fn rust_create_index(
                 fts = fts.base_tokenizer(bt.to_string());
             }
             if let Some(lang) = cfg.get("language").and_then(|v| v.as_str()) {
-                fts = fts.language(lang.to_string());
+                fts = fts.language(lang).expect("Failed to set FTS language");
             }
             if let Some(s) = cfg.get("stem").and_then(|v| v.as_bool()) {
                 fts = fts.stem(s);
@@ -296,7 +285,7 @@ fn rust_create_index(
                 fts = fts.ascii_folding(af);
             }
             if let Some(mtl) = get_u32("max_token_length") {
-                fts = fts.max_token_length(mtl);
+                fts = fts.max_token_length(Some(mtl as usize));
             }
             if let Some(lc) = cfg.get("lower_case").and_then(|v| v.as_bool()) {
                 fts = fts.lower_case(lc);
@@ -430,7 +419,6 @@ fn rust_drop_index(table: &LanceTable, name: &str) {
 // ---------------------------------------------------------------------------
 
 /// Add columns using SQL expressions.
-/// `transforms_json`: JSON object {"col_name": "sql_expr", ...}
 #[extendr]
 fn rust_add_columns(table: &LanceTable, transforms_json: &str) {
     let rt = get_runtime();
@@ -442,19 +430,13 @@ fn rust_add_columns(table: &LanceTable, transforms_json: &str) {
         .map(|(name, expr)| (name.clone(), expr.as_str().unwrap().to_string()))
         .collect();
 
-    let pair_refs: Vec<(&str, &str)> = pairs
-        .iter()
-        .map(|(n, e)| (n.as_str(), e.as_str()))
-        .collect();
-
-    let transform = lancedb::table::NewColumnTransform::SqlExpressions(pair_refs);
+    let transform = lancedb::table::NewColumnTransform::SqlExpressions(pairs);
 
     rt.block_on(table.inner.add_columns(transform, None))
         .expect("Failed to add columns");
 }
 
 /// Alter columns (rename, change nullability).
-/// `alterations_json`: JSON array [{"path":"col","rename":"new_name","nullable":true}]
 #[extendr]
 fn rust_alter_columns(table: &LanceTable, alterations_json: &str) {
     let rt = get_runtime();
@@ -476,9 +458,7 @@ fn rust_alter_columns(table: &LanceTable, alterations_json: &str) {
         })
         .collect();
 
-    let alt_refs: Vec<&lancedb::table::ColumnAlteration> = alterations.iter().collect();
-
-    rt.block_on(table.inner.alter_columns(&alt_refs))
+    rt.block_on(table.inner.alter_columns(&alterations))
         .expect("Failed to alter columns");
 }
 
@@ -556,28 +536,27 @@ fn rust_restore(table: &LanceTable) {
 #[extendr]
 fn rust_compact_files(table: &LanceTable) -> String {
     let rt = get_runtime();
-    let stats = rt
+    let _stats = rt
         .block_on(table.inner.optimize(lancedb::table::OptimizeAction::Compact {
             options: Default::default(),
             remap_options: None,
         }))
         .expect("Failed to compact files");
-    format!("{:?}", stats)
+    "Compaction complete".to_string()
 }
 
 /// Prune old versions.
 #[extendr]
 fn rust_cleanup_old_versions(table: &LanceTable, older_than_days: i64) {
     let rt = get_runtime();
-    let duration = if older_than_days > 0 {
-        std::time::Duration::from_secs(older_than_days as u64 * 86400)
-    } else {
-        std::time::Duration::from_secs(7 * 86400)
-    };
+    let days = if older_than_days > 0 { older_than_days } else { 7 };
+    let duration = lancedb::table::Duration::try_days(days)
+        .expect("Invalid duration");
 
     rt.block_on(table.inner.optimize(lancedb::table::OptimizeAction::Prune {
-        older_than: duration,
+        older_than: Some(duration),
         delete_unverified: Some(false),
+        error_if_tagged_old_versions: None,
     }))
     .expect("Failed to cleanup old versions");
 }
@@ -587,8 +566,6 @@ fn rust_cleanup_old_versions(table: &LanceTable, older_than_days: i64) {
 // ---------------------------------------------------------------------------
 
 /// Apply common QueryBase operations to any query builder.
-/// Handles: where, select (columns), select_expr (SQL computed columns),
-///           limit, offset, postfilter, fast_search, with_row_id.
 fn apply_common_ops<Q: QueryBase>(mut builder: Q, ops: &[serde_json::Value]) -> Q {
     for op in ops {
         let op_type = op["op"].as_str().unwrap();
@@ -609,8 +586,6 @@ fn apply_common_ops<Q: QueryBase>(mut builder: Q, ops: &[serde_json::Value]) -> 
                 ));
             }
             "select_expr" => {
-                // Dynamic projection: named SQL expressions
-                // op["exprs"] is a JSON object {"out_col": "sql_expr", ...}
                 let pairs: Vec<(String, String)> = op["exprs"]
                     .as_object()
                     .expect("select_expr op requires an 'exprs' object")
@@ -639,12 +614,7 @@ fn apply_common_ops<Q: QueryBase>(mut builder: Q, ops: &[serde_json::Value]) -> 
                 builder = builder.with_row_id();
             }
             other => {
-                panic!(
-                    "Unsupported operation '{}'. \
-                     Supported ops: where, select, select_expr, limit, offset, \
-                     postfilter, fast_search, with_row_id.",
-                    other
-                );
+                panic!("Unsupported operation '{}'", other);
             }
         }
     }
@@ -652,7 +622,6 @@ fn apply_common_ops<Q: QueryBase>(mut builder: Q, ops: &[serde_json::Value]) -> 
 }
 
 /// Build a FullTextSearchQuery from the search config.
-/// Supports: fts_query, fts_columns.
 fn build_fts_query(search_cfg: &serde_json::Value) -> Option<FullTextSearchQuery> {
     search_cfg
         .get("fts_query")
@@ -665,7 +634,9 @@ fn build_fts_query(search_cfg: &serde_json::Value) -> Option<FullTextSearchQuery
                     .filter_map(|c| c.as_str().map(|s| s.to_string()))
                     .collect();
                 if !col_strings.is_empty() {
-                    fts = fts.columns(col_strings);
+                    fts = fts
+                        .with_columns(&col_strings)
+                        .expect("Failed to set FTS columns");
                 }
             }
             fts
@@ -673,18 +644,6 @@ fn build_fts_query(search_cfg: &serde_json::Value) -> Option<FullTextSearchQuery
 }
 
 /// Execute a query plan and return Arrow IPC bytes.
-///
-/// Supports four modes:
-///   - "search": vector similarity search
-///   - "scan": full table scan (optionally with FTS)
-///   - "fts": full-text search query
-///   - "hybrid": combined vector + FTS with reranking
-///
-/// `search_config_json`: JSON object with search-time parameters:
-///   Vector: nprobes, refine_factor, ef, column, distance_type, bypass_vector_index,
-///           distance_range_lower, distance_range_upper
-///   FTS: fts_query, fts_columns
-///   Hybrid: fts_query, fts_columns, norm ("rank" or "score")
 #[extendr]
 fn rust_execute_query(
     table: &LanceTable,
@@ -699,7 +658,7 @@ fn rust_execute_query(
     let search_cfg: serde_json::Value =
         serde_json::from_str(search_config_json).unwrap_or(serde_json::json!({}));
 
-    rt.block_on(async {
+    let buf = rt.block_on(async {
         match mode {
             "search" => {
                 let query_vec: Vec<f32> = match qvec {
@@ -712,7 +671,6 @@ fn rust_execute_query(
                     .vector_search(query_vec)
                     .expect("Failed to create vector search");
 
-                // Apply vector search-time parameters
                 if let Some(np) = search_cfg.get("nprobes").and_then(|v| v.as_u64()) {
                     builder = builder.nprobes(np as usize);
                 }
@@ -736,7 +694,6 @@ fn rust_execute_query(
                     builder = builder.bypass_vector_index();
                 }
 
-                // Distance range filtering
                 let dr_lower = search_cfg
                     .get("distance_range_lower")
                     .and_then(|v| v.as_f64())
@@ -749,25 +706,22 @@ fn rust_execute_query(
                     builder = builder.distance_range(dr_lower, dr_upper);
                 }
 
-                // Apply common ops (where, select, limit, offset, postfilter, etc.)
                 builder = apply_common_ops(builder, &ops);
 
                 let stream = builder.execute().await.expect("Failed to execute search");
                 stream_to_ipc_bytes(stream).await
             }
             "hybrid" => {
-                // Hybrid search: vector + FTS combined
                 let query_vec: Vec<f32> = match qvec {
                     Nullable::NotNull(v) => v.iter().map(|x| *x as f32).collect(),
                     _ => panic!("hybrid mode requires a query vector"),
                 };
 
-                let mut builder = table.inner.query();
+                let mut builder = table
+                    .inner
+                    .vector_search(query_vec)
+                    .expect("Failed to create hybrid search");
 
-                // Add vector search component
-                builder = builder.nearest_to(query_vec).expect("Failed to set vector query");
-
-                // Apply vector search parameters
                 if let Some(np) = search_cfg.get("nprobes").and_then(|v| v.as_u64()) {
                     builder = builder.nprobes(np as usize);
                 }
@@ -792,13 +746,12 @@ fn rust_execute_query(
                 // Normalization method for hybrid score merging
                 if let Some(norm_str) = search_cfg.get("norm").and_then(|v| v.as_str()) {
                     let norm = match norm_str.to_lowercase().as_str() {
-                        "score" => lancedb::query::NormalizeMethod::Score,
-                        _ => lancedb::query::NormalizeMethod::Rank,
+                        "score" => NormalizeMethod::Score,
+                        _ => NormalizeMethod::Rank,
                     };
                     builder = builder.norm(norm);
                 }
 
-                // Apply common ops
                 builder = apply_common_ops(builder, &ops);
 
                 let stream = builder.execute().await.expect("Failed to execute hybrid search");
@@ -807,12 +760,10 @@ fn rust_execute_query(
             "fts" | "scan" => {
                 let mut builder = table.inner.query();
 
-                // Apply full-text search if present
                 if let Some(fts) = build_fts_query(&search_cfg) {
                     builder = builder.full_text_search(fts);
                 }
 
-                // Apply common ops
                 builder = apply_common_ops(builder, &ops);
 
                 let stream = builder.execute().await.expect("Failed to execute scan/fts");
@@ -820,8 +771,8 @@ fn rust_execute_query(
             }
             _ => panic!("Unknown mode: {}", mode),
         }
-    })
-    .into()
+    });
+    Raw::from_bytes(&buf)
 }
 
 // ---------------------------------------------------------------------------
@@ -841,16 +792,14 @@ fn ipc_to_batches(
     let schema = reader.schema();
     let batches: Vec<arrow_array::RecordBatch> = reader
         .into_iter()
-        .collect::<Result<Vec<_>, _>>()
-        .expect("Failed to collect record batches");
+        .map(|r| r.expect("Failed to read record batch"))
+        .collect();
     (schema, batches)
 }
 
 /// Convert a SendableRecordBatchStream into IPC bytes.
 async fn stream_to_ipc_bytes(
-    stream: impl futures::Stream<Item = Result<arrow_array::RecordBatch, lancedb::Error>>
-        + Unpin
-        + Send,
+    stream: Pin<Box<dyn futures::Stream<Item = std::result::Result<arrow_array::RecordBatch, lancedb::Error>> + Send>>,
 ) -> Vec<u8> {
     let batches: Vec<arrow_array::RecordBatch> = stream
         .try_collect()
@@ -877,6 +826,8 @@ async fn stream_to_ipc_bytes(
 // Macro to generate wrappers
 extendr_module! {
     mod lancedb;
+    impl LanceConnection;
+    impl LanceTable;
     fn rust_connect;
     fn rust_connection_uri;
     fn rust_table_names;
