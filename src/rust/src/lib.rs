@@ -35,6 +35,31 @@ fn rust_connect(uri: &str) -> ExternalPtr<LanceConnection> {
     ExternalPtr::new(LanceConnection { inner: conn })
 }
 
+/// Connect with storage options and an optional read-consistency interval.
+/// `storage_json`: JSON object of string options (e.g. region, endpoint).
+/// `read_consistency_secs`: 0 = always check for new versions; NULL = default.
+#[extendr]
+fn rust_connect_opts(
+    uri: &str,
+    storage_json: &str,
+    read_consistency_secs: Nullable<f64>,
+) -> ExternalPtr<LanceConnection> {
+    let rt = get_runtime();
+    let opts: serde_json::Map<String, serde_json::Value> =
+        serde_json::from_str(storage_json).expect("Invalid storage options JSON");
+    let mut builder = lancedb::connect(uri);
+    for (k, v) in &opts {
+        builder = builder.storage_option(k.clone(), v.as_str().unwrap_or_default().to_string());
+    }
+    if let Nullable::NotNull(secs) = read_consistency_secs {
+        builder = builder.read_consistency_interval(std::time::Duration::from_secs_f64(secs));
+    }
+    let conn = rt
+        .block_on(builder.execute())
+        .expect("Failed to connect to LanceDB");
+    ExternalPtr::new(LanceConnection { inner: conn })
+}
+
 /// Return the URI of an open connection.
 #[extendr]
 fn rust_connection_uri(conn: &LanceConnection) -> String {
@@ -75,6 +100,24 @@ fn rust_open_table(conn: &LanceConnection, name: &str) -> ExternalPtr<LanceTable
     let table = rt
         .block_on(conn.inner.open_table(name).execute())
         .expect("Failed to open table");
+    ExternalPtr::new(LanceTable { inner: table })
+}
+
+/// Open a table with table-level storage options (override the connection's).
+#[extendr]
+fn rust_open_table_opts(
+    conn: &LanceConnection,
+    name: &str,
+    storage_json: &str,
+) -> ExternalPtr<LanceTable> {
+    let rt = get_runtime();
+    let opts: serde_json::Map<String, serde_json::Value> =
+        serde_json::from_str(storage_json).expect("Invalid storage options JSON");
+    let mut builder = conn.inner.open_table(name);
+    for (k, v) in &opts {
+        builder = builder.storage_option(k.clone(), v.as_str().unwrap_or_default().to_string());
+    }
+    let table = rt.block_on(builder.execute()).expect("Failed to open table");
     ExternalPtr::new(LanceTable { inner: table })
 }
 
@@ -721,6 +764,48 @@ fn rust_compact_files(table: &LanceTable) -> String {
     "Compaction complete".to_string()
 }
 
+/// Run table optimization and return stats as JSON.
+/// `action`: "all" (compact + prune + index), "compact", "prune", "index".
+#[extendr]
+fn rust_optimize(table: &LanceTable, action: &str, older_than_days: i64) -> String {
+    use lancedb::table::OptimizeAction;
+    let rt = get_runtime();
+    let act = match action {
+        "all" => OptimizeAction::All,
+        "compact" => OptimizeAction::Compact {
+            options: Default::default(),
+            remap_options: None,
+        },
+        "prune" => OptimizeAction::Prune {
+            older_than: if older_than_days > 0 {
+                Some(lancedb::table::Duration::try_days(older_than_days).expect("Invalid duration"))
+            } else {
+                None
+            },
+            delete_unverified: Some(false),
+            error_if_tagged_old_versions: None,
+        },
+        "index" => OptimizeAction::Index(Default::default()),
+        other => panic!("Unknown optimize action: {}", other),
+    };
+    let st = rt
+        .block_on(table.inner.optimize(act))
+        .expect("Failed to optimize table");
+    serde_json::json!({
+        "compaction": st.compaction.map(|c| serde_json::json!({
+            "fragments_removed": c.fragments_removed,
+            "fragments_added": c.fragments_added,
+            "files_removed": c.files_removed,
+            "files_added": c.files_added,
+        })),
+        "prune": st.prune.map(|p| serde_json::json!({
+            "bytes_removed": p.bytes_removed,
+            "old_versions": p.old_versions,
+        })),
+    })
+    .to_string()
+}
+
 /// Prune old versions.
 #[extendr]
 fn rust_cleanup_old_versions(table: &LanceTable, older_than_days: i64) {
@@ -1027,6 +1112,9 @@ extendr_module! {
     impl LanceConnection;
     impl LanceTable;
     fn rust_connect;
+    fn rust_connect_opts;
+    fn rust_open_table_opts;
+    fn rust_optimize;
     fn rust_connection_uri;
     fn rust_table_names;
     fn rust_drop_table;

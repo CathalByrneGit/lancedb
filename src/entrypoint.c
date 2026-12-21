@@ -13,6 +13,9 @@ SEXP wrap__rust_connection_uri(SEXP conn);
 SEXP wrap__rust_table_names(SEXP conn);
 SEXP wrap__rust_drop_table(SEXP conn, SEXP name);
 SEXP wrap__rust_open_table(SEXP conn, SEXP name);
+SEXP wrap__rust_connect_opts(SEXP uri, SEXP storage_json, SEXP read_consistency_secs);
+SEXP wrap__rust_open_table_opts(SEXP conn, SEXP name, SEXP storage_json);
+SEXP wrap__rust_optimize(SEXP table, SEXP action, SEXP older_than_days);
 SEXP wrap__rust_create_table(SEXP conn, SEXP name, SEXP ipc_bytes, SEXP mode);
 SEXP wrap__rust_table_name(SEXP table);
 SEXP wrap__rust_table_schema_json(SEXP table);
@@ -51,6 +54,9 @@ static const R_CallMethodDef CallEntries[] = {
     {"wrap__rust_table_names",                     (DL_FUNC) &wrap__rust_table_names, 1},
     {"wrap__rust_drop_table",                      (DL_FUNC) &wrap__rust_drop_table, 2},
     {"wrap__rust_open_table",                      (DL_FUNC) &wrap__rust_open_table, 2},
+    {"wrap__rust_connect_opts",                    (DL_FUNC) &wrap__rust_connect_opts, 3},
+    {"wrap__rust_open_table_opts",                 (DL_FUNC) &wrap__rust_open_table_opts, 3},
+    {"wrap__rust_optimize",                        (DL_FUNC) &wrap__rust_optimize, 3},
     {"wrap__rust_create_table",                    (DL_FUNC) &wrap__rust_create_table, 4},
     {"wrap__rust_table_name",                      (DL_FUNC) &wrap__rust_table_name, 1},
     {"wrap__rust_table_schema_json",               (DL_FUNC) &wrap__rust_table_schema_json, 1},

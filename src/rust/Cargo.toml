@@ -10,7 +10,7 @@ name = "lancedb_r"
 
 [dependencies]
 extendr-api = "0.7"
-lancedb = "0.42"
+lancedb = { version = "0.42", features = ["aws", "gcs", "azure"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 arrow-schema = "59"
 arrow-array = "59"

@@ -20,6 +20,27 @@ litedown::reactor(eval = FALSE, comment = "#>")
 remotes::install_github("CathalByrneGit/lancedb")
 ```
 
+## Object storage
+
+The package is built with S3, GCS and Azure support. Use a URI and either the
+standard credential environment variables or `storage_options`:
+
+```{r}
+con <- lancedb_connect("s3://my-bucket/db",
+                       storage_options = list(region = "us-east-1"))
+
+# S3-compatible stores such as MinIO
+con <- lancedb_connect("s3://my-bucket/db",
+  storage_options = list(endpoint = "http://localhost:9000",
+                         region = "us-east-1", allow_http = TRUE))
+
+# Strong read consistency across processes (seconds; 0 = check every read)
+con <- lancedb_connect("/data/db", read_consistency_interval = 0)
+
+# Per-table options override connection options key by key
+tbl <- lancedb_open_table(con, "t", storage_options = list(timeout = "60s"))
+```
+
 ## Prebuilt binaries
 
 For tagged releases (`v<Version>`), installation downloads a prebuilt native

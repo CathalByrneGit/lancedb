@@ -65,7 +65,20 @@ lancedb_compact_files(tbl)
 
 # Remove old versions older than 30 days
 lancedb_cleanup_old_versions(tbl, older_than_days = 30)
+
+# Or do it all in one go: compact + prune + fold new rows into indexes.
+# Embedded mode does not optimise automatically, so run this periodically.
+stats <- lancedb_optimize(tbl)
+stats$compaction
+stats$prune
+
+# Just refresh indexes after appends (cheap), or just one step
+lancedb_optimize(tbl, "index")
+lancedb_optimize(tbl, "prune", older_than_days = 1)
 ```
+
+Set `LANCEDB_LOG=warn` to get a warning when a table has accumulated many
+small fragments and would benefit from `lancedb_optimize()`.
 
 ## Checking, renaming and creating tables
 

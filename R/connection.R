@@ -1,33 +1,63 @@
 #' Connect to a LanceDB Database
 #'
-#' Opens a connection to a LanceDB database at the given URI. The URI can be
-#' a local directory path (embedded mode) or a cloud storage path.
+#' Opens a connection to a LanceDB database. The URI can be a local directory
+#' (embedded mode) or object storage (`s3://`, `gs://`, `az://`). Credentials
+#' for object storage are read from the usual environment variables, or passed
+#' explicitly via `storage_options`.
 #'
-#' @param uri Character string. Path to the database directory (e.g.,
-#'   `"/tmp/my_lancedb"`) or a cloud storage URI.
+#' @param uri Character string. Database directory (e.g. `"/tmp/my_lancedb"`)
+#'   or object-storage URI (e.g. `"s3://bucket/path"`).
+#' @param storage_options Optional named list of storage options, e.g.
+#'   `list(region = "us-east-1", endpoint = "http://localhost:9000",
+#'   allow_http = "true")` for S3-compatible stores. Values are coerced to
+#'   strings. Applies to every table opened from this connection.
+#' @param read_consistency_interval Optional number of seconds. `0` checks for
+#'   new table versions on every read (strong consistency); a positive value
+#'   caches for that long; `NULL` (default) never refreshes automatically.
 #'
 #' @return A `lancedb_connection` object.
 #'
 #' @examples
 #' \dontrun{
 #' con <- lancedb_connect("/tmp/my_lancedb")
-#' print(con)
+#' con <- lancedb_connect("s3://bucket/db", storage_options = list(region = "eu-west-1"))
 #' }
 #'
 #' @export
-lancedb_connect <- function(uri) {
+lancedb_connect <- function(uri, storage_options = NULL,
+                            read_consistency_interval = NULL) {
   stopifnot(is.character(uri), length(uri) == 1)
-  uri <- normalizePath(uri, mustWork = FALSE)
+  if (!grepl("^[A-Za-z][A-Za-z0-9+.-]+://", uri)) {
+    uri <- normalizePath(uri, mustWork = FALSE)
+  }
+  if (!is.null(read_consistency_interval)) {
+    stopifnot(is.numeric(read_consistency_interval),
+              length(read_consistency_interval) == 1,
+              read_consistency_interval >= 0)
+  }
 
-  ptr <- rust_connect(uri)
+  if (is.null(storage_options) && is.null(read_consistency_interval)) {
+    ptr <- rust_connect(uri)
+  } else {
+    ptr <- rust_connect_opts(uri, storage_options_json(storage_options),
+                             read_consistency_interval)
+  }
 
   structure(
-    list(
-      ptr = ptr,
-      uri = uri
-    ),
+    list(ptr = ptr, uri = uri),
     class = "lancedb_connection"
   )
+}
+
+storage_options_json <- function(opts) {
+  if (is.null(opts) || length(opts) == 0) return("{}")
+  if (!is.list(opts) || is.null(names(opts)) || any(names(opts) == "")) {
+    stop("`storage_options` must be a named list.", call. = FALSE)
+  }
+  opts <- lapply(opts, function(v) {
+    if (is.logical(v)) tolower(as.character(v)) else as.character(v)
+  })
+  as.character(jsonlite::toJSON(opts, auto_unbox = TRUE))
 }
 
 #' List Tables in a Database

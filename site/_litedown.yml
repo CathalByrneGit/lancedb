@@ -11,7 +11,7 @@ site:
     Lazy queries: [lancedb_scan, lancedb_search, lancedb_fts_search, lancedb_hybrid_search, lancedb_select_exprs, lancedb_offset, lancedb_postfilter, lancedb_fast_search, lancedb_with_row_id, "*.lancedb_lazy"]
     Indexes: [lancedb_create_index, lancedb_list_indices, lancedb_drop_index, lancedb_index_stats]
     Schema evolution: [lancedb_add_columns, lancedb_alter_columns, lancedb_drop_columns]
-    Versioning and maintenance: [lancedb_table_version, lancedb_tags, lancedb_list_versions, lancedb_checkout, lancedb_checkout_latest, lancedb_restore, lancedb_compact_files, lancedb_cleanup_old_versions]
+    Versioning and maintenance: [lancedb_table_version, lancedb_tags, lancedb_list_versions, lancedb_checkout, lancedb_checkout_latest, lancedb_restore, lancedb_compact_files, lancedb_cleanup_old_versions, lancedb_optimize]
 
 output:
   html:

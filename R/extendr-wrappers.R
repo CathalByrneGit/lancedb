@@ -293,3 +293,18 @@ rust_checkout_tag <- function(table, tag) {
 rust_index_stats <- function(table, name) {
   .Call("wrap__rust_index_stats", table, name)
 }
+
+#' @noRd
+rust_connect_opts <- function(uri, storage_json, read_consistency_secs) {
+  .Call("wrap__rust_connect_opts", uri, storage_json, read_consistency_secs)
+}
+
+#' @noRd
+rust_open_table_opts <- function(conn, name, storage_json) {
+  .Call("wrap__rust_open_table_opts", conn, name, storage_json)
+}
+
+#' @noRd
+rust_optimize <- function(table, action, older_than_days) {
+  .Call("wrap__rust_optimize", table, action, older_than_days)
+}

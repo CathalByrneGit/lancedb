@@ -193,3 +193,47 @@ test_that("renaming is refused on a local database and leaves the table intact",
   expect_true(lancedb_table_exists(con, "a"))
   expect_false(lancedb_table_exists(con, "b"))
 })
+
+test_that("lancedb_optimize folds new rows into indexes and reports stats", {
+  skip_if_no_backend()
+  con <- new_con("optimize")
+  tbl <- lancedb_create_table(con, "t", vec_df(50))
+  lancedb_create_index(tbl, "id", index_type = "btree", name = "id_idx")
+  for (i in 1:3) lancedb_add(tbl, vec_df(5))
+  expect_equal(lancedb_index_stats(tbl, "id_idx")$num_unindexed_rows, 15)
+
+  res <- lancedb_optimize(tbl, "index")
+  expect_type(res, "list")
+  expect_equal(lancedb_index_stats(tbl, "id_idx")$num_unindexed_rows, 0)
+
+  res_all <- lancedb_optimize(tbl)
+  expect_true(all(c("compaction", "prune") %in% names(res_all)))
+  expect_equal(lancedb_count_rows(tbl), 65)
+
+  expect_error(lancedb_optimize(tbl, "bogus"))
+})
+
+test_that("connect accepts storage_options and read_consistency_interval", {
+  skip_if_no_backend()
+  path <- file.path(tempdir(), paste0("lancedb_opts_", Sys.getpid()))
+  con <- lancedb_connect(path, storage_options = list(allow_http = TRUE, foo = "bar"),
+                         read_consistency_interval = 0)
+  tbl <- lancedb_create_table(con, "t", data.frame(a = 1:3))
+  expect_equal(lancedb_count_rows(tbl), 3)
+
+  tbl2 <- lancedb_open_table(con, "t", storage_options = list(timeout = "30s"))
+  expect_equal(lancedb_count_rows(tbl2), 3)
+
+  # strong consistency: a write via a second handle is visible immediately
+  con2 <- lancedb_connect(path)
+  lancedb_add(lancedb_open_table(con2, "t"), data.frame(a = 4:5))
+  expect_equal(lancedb_count_rows(tbl), 5)
+
+  expect_error(lancedb_connect(path, storage_options = list(1, 2)), "named list")
+  expect_error(lancedb_connect(path, read_consistency_interval = -1))
+})
+
+test_that("cloud URIs are not path-normalised", {
+  expect_equal(storage_options_json(list(a = TRUE, b = 3)), '{"a":"true","b":"3"}')
+  expect_equal(storage_options_json(NULL), "{}")
+})

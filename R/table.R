@@ -4,6 +4,8 @@
 #'
 #' @param con A `lancedb_connection` object.
 #' @param name Character string. Name of the table to open.
+#' @param storage_options Optional named list of storage options for this
+#'   table; overrides connection-level options key by key.
 #'
 #' @return A `lancedb_table` object.
 #'
@@ -14,11 +16,15 @@
 #' }
 #'
 #' @export
-lancedb_open_table <- function(con, name) {
+lancedb_open_table <- function(con, name, storage_options = NULL) {
   stopifnot(inherits(con, "lancedb_connection"))
   stopifnot(is.character(name), length(name) == 1)
 
-  ptr <- rust_open_table(con$ptr, name)
+  ptr <- if (is.null(storage_options)) {
+    rust_open_table(con$ptr, name)
+  } else {
+    rust_open_table_opts(con$ptr, name, storage_options_json(storage_options))
+  }
 
   structure(
     list(
@@ -694,4 +700,34 @@ lancedb_cleanup_old_versions <- function(table, older_than_days = 7L) {
   stopifnot(inherits(table, "lancedb_table"))
   rust_cleanup_old_versions(table$ptr, as.integer(older_than_days))
   invisible(table)
+}
+
+#' Optimize a Table
+#'
+#' Runs table maintenance: compacts small files, prunes old versions, and
+#' folds newly added rows into existing indexes. In embedded mode this is not
+#' automatic, so run it periodically after many small writes.
+#'
+#' @param table A `lancedb_table` object.
+#' @param action One of `"all"` (default), `"compact"`, `"prune"` or `"index"`.
+#' @param older_than_days Versions older than this many days are pruned.
+#'   Default 7.
+#'
+#' @return A list with `compaction` and/or `prune` statistics (invisibly).
+#'
+#' @examples
+#' \dontrun{
+#' lancedb_optimize(tbl)
+#' lancedb_optimize(tbl, "index")
+#' }
+#'
+#' @export
+lancedb_optimize <- function(table, action = c("all", "compact", "prune", "index"),
+                             older_than_days = 7) {
+  stopifnot(inherits(table, "lancedb_table"))
+  action <- match.arg(action)
+  stopifnot(is.numeric(older_than_days), length(older_than_days) == 1,
+            older_than_days >= 0)
+  json <- rust_optimize(table$ptr, action, as.integer(older_than_days))
+  invisible(jsonlite::fromJSON(json))
 }
