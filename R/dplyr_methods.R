@@ -110,7 +110,7 @@ select.lancedb_lazy <- function(.data, ...) {
 #' \dontrun{
 #' lancedb_scan(tbl) %>% slice_head(n = 10)
 #' }
-slice_head.lancedb_lazy <- function(.data, n, prop = NULL, by = NULL) {
+slice_head.lancedb_lazy <- function(.data, ..., n, prop = NULL, by = NULL) {
   if (!is.null(prop)) {
     rlang::abort("slice_head() with `prop` is not supported for LanceDB queries.")
   }

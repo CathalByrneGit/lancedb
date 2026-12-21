@@ -68,6 +68,7 @@ S3method(print, lancedb_table)
 S3method(print, lancedb_lazy)
 
 # Imports
+importFrom(utils, head)
 importFrom(rlang, enquos, exprs, eval_tidy, caller_env, abort, inform, warn)
 importFrom(rlang, quo_get_expr, is_string, is_bare_numeric)
 importFrom(dplyr, filter, select, slice_head, arrange, collect, pull)

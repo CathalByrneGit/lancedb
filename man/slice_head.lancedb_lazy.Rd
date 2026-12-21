@@ -3,7 +3,7 @@
 \alias{head.lancedb_lazy}
 \title{Limit Results from a LanceDB Lazy Query}
 \usage{
-\method{slice_head}{lancedb_lazy}(.data, n, prop = NULL, by = NULL)
+\method{slice_head}{lancedb_lazy}(.data, ..., n, prop = NULL, by = NULL)
 
 \method{head}{lancedb_lazy}(x, n = 6L, ...)
 }
