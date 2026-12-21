@@ -122,3 +122,26 @@ lancedb_hybrid_search(tbl, query_vec, "neural networks", rrf_k = 30) %>%
 
 The Hamming metric (`distance_type = "hamming"`) is available for binary
 vectors.
+
+## Search several vectors and rerank candidates
+
+For a four-dimensional vector column, each row below is a separate search.
+The engine labels the results with a zero-based query index. A one-row
+matrix behaves like a single vector.
+
+~~~r
+vectors <- rbind(c(1, 0, 0, 0), c(0, 1, 0, 0))
+candidates <- lancedb_search(tbl, vectors) |> dplyr::slice_head(n = 20)
+hits <- dplyr::collect(candidates)
+~~~
+
+To apply a business rule or model in R, return one score per candidate.
+For example, if the table has a numeric popularity column, combine it with
+distance. Higher scores rank first within each query. The callback sees the
+whole candidate set, so limit it before scoring.
+
+~~~r
+ranked <- lancedb_rerank(candidates, function(rows) {
+  log1p(rows$popularity) - rows[["_distance"]]
+})
+~~~

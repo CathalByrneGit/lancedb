@@ -384,3 +384,28 @@ test_that("new ops preserve query immutability", {
   expect_equal(length(lazy3$ops), 2)
   expect_equal(length(lazy4$ops), 3)
 })
+
+test_that("matrix search uses one vector per row and limits each query", {
+  tbl <- make_search_table("matrix")$tbl
+  q <- lancedb_search(tbl, rbind(1:4, 50:53)) |> slice_head.lancedb_lazy(n = 1)
+  hits <- collect.lancedb_lazy(q)
+  expect_equal(sort(hits$query_index), 0:1)
+  expect_equal(hits$id[order(hits$query_index)], c(1L, 50L))
+  expect_true(nzchar(lancedb_explain(q)))
+})
+
+test_that("plans, streaming and reranking respect the same filters", {
+  tbl <- make_search_table("actions")$tbl
+  q <- lancedb_scan(tbl) |> filter.lancedb_lazy("id < 4")
+  expect_true(nzchar(lancedb_explain(q, verbose = TRUE)))
+  expect_true(nzchar(lancedb_analyze(q)))
+  ids <- integer()
+  n <- lancedb_stream(q, function(batch) ids <<- c(ids, batch$id))
+  expect_equal(n, 3)
+  expect_equal(sort(ids), 1:3)
+  expect_error(lancedb_stream(q, function(batch) stop("callback failed")), "callback failed")
+  expect_equal(lancedb_stream(q, function(batch) FALSE, as = "arrow") > 0, TRUE)
+  expect_equal(lancedb_stream(filter.lancedb_lazy(q, "id < 0"), function(b) stop()), 0)
+  expect_equal(lancedb_rerank(q, function(rows) rows$score)$id, 3:1)
+  expect_error(lancedb_rerank(q, function(rows) NA_real_), "finite numeric")
+})

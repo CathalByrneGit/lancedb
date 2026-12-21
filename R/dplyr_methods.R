@@ -194,26 +194,7 @@ arrange.lancedb_lazy <- function(.data, ...) {
 collect.lancedb_lazy <- function(x, ..., as = c("data.frame", "arrow")) {
   as <- match.arg(as)
 
-  # Serialize ops to JSON
-  ops_json <- ops_to_json(x$ops)
-
-  # Serialize search config to JSON
-  search_config_json <- jsonlite_to_json(x$search_config)
-
-  # Execute via Rust
-  ipc_bytes <- rust_execute_query(
-    x$table$ptr,
-    x$mode,
-    x$qvec,
-    ops_json,
-    search_config_json
-  )
-
-  # Native execution returns raw IPC on success or a diagnostic on failure.
-  if (is.character(ipc_bytes)) {
-    stop(ipc_bytes, call. = FALSE)
-  }
-
+  ipc_bytes <- run_lancedb_query(x, "collect")
   # Decode IPC bytes via Arrow
   reader <- arrow::RecordBatchStreamReader$create(ipc_bytes)
   arrow_table <- reader$read_table()
