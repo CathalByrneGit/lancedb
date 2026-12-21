@@ -24,7 +24,8 @@ test_that("lancedb_connect creates a connection to a temp directory", {
   con <- lancedb_connect(db_path)
 
   expect_s3_class(con, "lancedb_connection")
-  expect_equal(con$uri, normalizePath(db_path, mustWork = FALSE))
+  # The connection may retain the path spelling used before the directory existed.
+  expect_equal(normalizePath(con$uri), normalizePath(db_path))
   expect_output(print(con), "lancedb_connection")
 })
 
