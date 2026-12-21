@@ -49,13 +49,13 @@ test_that("lancedb_select_exprs stores multiple expressions", {
   lazy <- lancedb_scan(env$tbl) |>
     lancedb_select_exprs(
       score_pct  = "score * 100",
-      id_str     = "CAST(id AS VARCHAR)",
+      id_str     = "CAST(id AS STRING)",
       name_upper = "upper(name)"
     )
 
   expect_equal(length(lazy$ops[[1]]$exprs), 3)
   expect_equal(lazy$ops[[1]]$exprs$score_pct, "score * 100")
-  expect_equal(lazy$ops[[1]]$exprs$id_str, "CAST(id AS VARCHAR)")
+  expect_equal(lazy$ops[[1]]$exprs$id_str, "CAST(id AS STRING)")
   expect_equal(lazy$ops[[1]]$exprs$name_upper, "upper(name)")
 })
 
@@ -124,7 +124,7 @@ test_that("lancedb_select_exprs returns multiple computed columns", {
   results <- lancedb_scan(env$tbl) |>
     lancedb_select_exprs(
       score_pct  = "score * 100",
-      id_str     = "CAST(id AS VARCHAR)"
+      id_str     = "CAST(id AS STRING)"
     ) |>
     slice_head.lancedb_lazy(n = 3) |>
     collect.lancedb_lazy()
@@ -230,10 +230,10 @@ test_that("lancedb_select_exprs preserves query immutability", {
 
   lazy1 <- lancedb_scan(env$tbl)
   lazy2 <- lancedb_select_exprs(lazy1, score_pct = "score * 100")
-  lazy3 <- lancedb_select_exprs(lazy2, id_str = "CAST(id AS VARCHAR)")
+  lazy3 <- lancedb_select_exprs(lazy2, id_str = "CAST(id AS STRING)")
 
   expect_equal(length(lazy1$ops), 0)
   expect_equal(length(lazy2$ops), 1)
   expect_equal(length(lazy3$ops), 2)
-  expect_equal(lazy3$ops[[2]]$exprs$id_str, "CAST(id AS VARCHAR)")
+  expect_equal(lazy3$ops[[2]]$exprs$id_str, "CAST(id AS STRING)")
 })

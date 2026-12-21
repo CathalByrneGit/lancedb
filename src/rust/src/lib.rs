@@ -91,7 +91,10 @@ fn rust_create_table(
     let batch_reader =
         arrow_array::RecordBatchIterator::new(batches.into_iter().map(Ok), schema);
 
-    let mut builder = conn.inner.create_table(name, Box::new(batch_reader));
+    let mut builder = conn.inner.create_table(
+        name,
+        Box::new(batch_reader) as Box<dyn arrow_array::RecordBatchReader + Send>,
+    );
     if mode == "overwrite" {
         builder = builder.mode(lancedb::database::CreateTableMode::Overwrite);
     }
@@ -151,7 +154,7 @@ fn rust_add_data(table: &LanceTable, ipc_bytes: Raw, mode: &str) {
     let batch_reader =
         arrow_array::RecordBatchIterator::new(batches.into_iter().map(Ok), schema);
 
-    let mut builder = table.inner.add(Box::new(batch_reader));
+    let mut builder = table.inner.add(Box::new(batch_reader) as Box<dyn arrow_array::RecordBatchReader + Send>);
     if mode == "overwrite" {
         builder = builder.mode(lancedb::table::AddDataMode::Overwrite);
     }
@@ -220,7 +223,7 @@ fn rust_merge_insert(
         builder.when_not_matched_by_source_delete(None);
     }
 
-    rt.block_on(builder.execute(Box::new(batch_reader)))
+    rt.block_on(builder.execute(Box::new(batch_reader) as Box<dyn arrow_array::RecordBatchReader + Send>))
         .expect("Failed to merge insert");
 }
 
@@ -432,7 +435,7 @@ fn rust_add_columns(table: &LanceTable, transforms_json: &str) {
 
     let transform = lancedb::table::NewColumnTransform::SqlExpressions(pairs);
 
-    rt.block_on(table.inner.add_columns(transform, None))
+    rt.block_on(table.inner.add_columns().transform(transform).execute())
         .expect("Failed to add columns");
 }
 
@@ -672,7 +675,7 @@ fn rust_execute_query(
                     .expect("Failed to create vector search");
 
                 if let Some(np) = search_cfg.get("nprobes").and_then(|v| v.as_u64()) {
-                    builder = builder.nprobes(np as usize);
+                    builder = builder.nprobes(np as usize).expect("nprobes must be > 0");
                 }
                 if let Some(rf) = search_cfg.get("refine_factor").and_then(|v| v.as_u64()) {
                     builder = builder.refine_factor(rf as u32);
@@ -723,7 +726,7 @@ fn rust_execute_query(
                     .expect("Failed to create hybrid search");
 
                 if let Some(np) = search_cfg.get("nprobes").and_then(|v| v.as_u64()) {
-                    builder = builder.nprobes(np as usize);
+                    builder = builder.nprobes(np as usize).expect("nprobes must be > 0");
                 }
                 if let Some(rf) = search_cfg.get("refine_factor").and_then(|v| v.as_u64()) {
                     builder = builder.refine_factor(rf as u32);

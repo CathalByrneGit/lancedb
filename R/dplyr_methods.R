@@ -88,7 +88,7 @@ select.lancedb_lazy <- function(.data, ...) {
     ))
   }, character(1))
 
-  append_op(.data, list(op = "select", cols = cols))
+  append_op(.data, list(op = "select", cols = unname(cols)))
 }
 
 # ---------------------------------------------------------------------------

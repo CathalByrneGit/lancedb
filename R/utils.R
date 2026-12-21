@@ -1,3 +1,27 @@
+#' Convert list-of-numeric columns to FixedSizeList<float32>
+#'
+#' LanceDB only treats `FixedSizeList<float>` columns as vectors. R list
+#' columns whose elements are equal-length numeric vectors are converted so
+#' that `data.frame(vec = I(list(c(1, 2), c(3, 4))))` just works.
+#'
+#' @param df A data.frame.
+#' @return The data.frame, with eligible columns replaced by Arrow arrays
+#'   (returned as an Arrow Table).
+#' @noRd
+vectors_to_fixed_size_list <- function(df) {
+  cols <- lapply(df, function(col) {
+    if (!is.list(col) || length(col) == 0L) return(col)
+    if (!all(vapply(col, is.numeric, logical(1)))) return(col)
+    lens <- unique(lengths(col))
+    if (length(lens) != 1L || lens < 1L) return(col)
+    arrow::Array$create(
+      lapply(col, as.double),
+      type = arrow::fixed_size_list_of(arrow::float32(), as.integer(lens))
+    )
+  })
+  do.call(arrow::arrow_table, cols)
+}
+
 #' Convert R data to Arrow IPC bytes for transfer to Rust
 #'
 #' Accepts a data.frame or arrow::Table and serializes it to Arrow IPC
@@ -8,21 +32,18 @@
 #' @noRd
 data_to_ipc <- function(data) {
   if (is.data.frame(data) && !inherits(data, "ArrowTabular")) {
-    tbl <- arrow::as_arrow_table(data)
+    tbl <- arrow::as_arrow_table(vectors_to_fixed_size_list(data))
   } else if (inherits(data, "ArrowTabular")) {
     tbl <- data
   } else {
     rlang::abort("data must be a data.frame or arrow::Table")
   }
 
-  # Serialize to IPC stream bytes
+  # Serialize to IPC stream bytes (write_ipc_stream returns a raw vector
+  # when given a raw() sink spec via a BufferOutputStream)
   buf <- arrow::BufferOutputStream$create()
-  writer <- arrow::RecordBatchStreamWriter$create(buf, tbl$schema)
-  for (batch in tbl$to_batches()) {
-    writer$write(batch)
-  }
-  writer$close()
-  buf$finish()$data()
+  arrow::write_ipc_stream(tbl, buf)
+  as.raw(buf$finish())
 }
 
 #' Minimal JSON parser for schema metadata

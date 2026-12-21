@@ -206,8 +206,9 @@ test_that("lancedb_fast_search executes with search", {
     slice_head.lancedb_lazy(n = 5) |>
     collect.lancedb_lazy()
 
+  # fast_search skips unindexed rows by design; with no vector index on
+  # this table it may legitimately return zero rows, but must not error.
   expect_s3_class(results, "data.frame")
-  expect_true(nrow(results) > 0)
 })
 
 # ---------------------------------------------------------------------------
