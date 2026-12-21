@@ -14,7 +14,12 @@ lancedb_hybrid_search(
   ef = NULL,
   column = NULL,
   distance_type = NULL,
-  norm = "rank"
+  norm = "rank",
+  rrf_k = NULL,
+  minimum_nprobes = NULL,
+  maximum_nprobes = NULL,
+  search_effort = NULL,
+  approx_mode = NULL
 )
 }
 \arguments{
@@ -40,6 +45,12 @@ If \code{NULL}, all FTS-indexed columns are searched.}
 
 \item{norm}{Character. Score normalization method for merging: \code{"rank"}
 (reciprocal rank fusion, default) or \code{"score"} (score-based).}
+
+\item{rrf_k}{Numeric. Constant \code{k} of the reciprocal-rank-fusion reranker
+used to merge vector and full-text results. Default \code{NULL} (LanceDB's 60).}
+
+\item{minimum_nprobes, maximum_nprobes, search_effort, approx_mode}{See
+\code{\link[=lancedb_search]{lancedb_search()}}.}
 }
 \value{
 A \code{lancedb_lazy} object in \code{"hybrid"} mode.

@@ -50,3 +50,35 @@ lancedb_create_index(tbl, "text", index_type = "fts",
 lancedb_list_indices(tbl)
 lancedb_drop_index(tbl, "my_index")
 ```
+
+## More vector index types
+
+```{r}
+# IVF with RaBitQ quantisation
+lancedb_create_index(tbl, "embedding", index_type = "ivf_rq",
+                     num_partitions = 64, num_bits = 1, name = "emb_rq")
+
+# HNSW graph over flat (unquantised) vectors
+lancedb_create_index(tbl, "embedding", index_type = "ivf_hnsw_flat",
+                     num_partitions = 16, m = 20, ef_construction = 300)
+
+# Size partitions by target rows per partition instead of a fixed count
+lancedb_create_index(tbl, "embedding", index_type = "ivf_pq",
+                     target_partition_size = 8192)
+```
+
+Pass `name =` to choose the index name; the default is `<column>_idx`.
+
+## Index coverage
+
+Rows added after an index was built are not in it until the index is updated.
+`lancedb_index_stats()` shows how many rows an index covers:
+
+```{r}
+lancedb_index_stats(tbl, "emb_rq")
+#> $num_indexed_rows
+#> $num_unindexed_rows
+#> $index_type
+#> $distance_type
+#> $num_indices
+```

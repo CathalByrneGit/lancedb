@@ -9,7 +9,8 @@ lancedb_checkout(table, version)
 \arguments{
 \item{table}{A \code{lancedb_table} object.}
 
-\item{version}{Integer version number to checkout.}
+\item{version}{Integer version number to checkout, or a character tag name
+created with \code{\link[=lancedb_tag_create]{lancedb_tag_create()}}.}
 }
 \value{
 The table (invisibly).

@@ -248,3 +248,48 @@ rust_execute_query <- function(table, mode, qvec, ops_json, search_config_json) 
 }
 
 # nolint end
+
+#' @noRd
+rust_rename_table <- function(conn, old_name, new_name) {
+  invisible(.Call("wrap__rust_rename_table", conn, old_name, new_name))
+}
+
+#' @noRd
+rust_clone_table <- function(conn, target_name, source_uri, source_version, source_tag, shallow) {
+  .Call("wrap__rust_clone_table", conn, target_name, source_uri, source_version, source_tag, shallow)
+}
+
+#' @noRd
+rust_table_uri <- function(table) {
+  .Call("wrap__rust_table_uri", table)
+}
+
+#' @noRd
+rust_tags_list <- function(table) {
+  .Call("wrap__rust_tags_list", table)
+}
+
+#' @noRd
+rust_tag_set <- function(table, tag, version, action) {
+  invisible(.Call("wrap__rust_tag_set", table, tag, version, action))
+}
+
+#' @noRd
+rust_tag_delete <- function(table, tag) {
+  invisible(.Call("wrap__rust_tag_delete", table, tag))
+}
+
+#' @noRd
+rust_tag_version <- function(table, tag) {
+  .Call("wrap__rust_tag_version", table, tag)
+}
+
+#' @noRd
+rust_checkout_tag <- function(table, tag) {
+  invisible(.Call("wrap__rust_checkout_tag", table, tag))
+}
+
+#' @noRd
+rust_index_stats <- function(table, name) {
+  .Call("wrap__rust_index_stats", table, name)
+}

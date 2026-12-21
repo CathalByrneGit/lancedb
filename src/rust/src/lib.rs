@@ -142,6 +142,112 @@ fn rust_count_rows(table: &LanceTable, filter: Nullable<String>) -> i64 {
         .expect("Failed to count rows") as i64
 }
 
+/// Rename a table (support depends on the database's catalog; local
+/// listing databases may refuse).
+#[extendr]
+fn rust_rename_table(conn: &LanceConnection, old_name: &str, new_name: &str) {
+    let rt = get_runtime();
+    rt.block_on(conn.inner.rename_table(old_name, new_name, &[], &[]))
+        .expect("Failed to rename table");
+}
+
+/// Create a shallow clone of a table at a version or tag.
+/// `source_version` / `source_tag`: at most one may be set.
+#[extendr]
+fn rust_clone_table(
+    conn: &LanceConnection,
+    target_name: &str,
+    source_uri: &str,
+    source_version: Nullable<i64>,
+    source_tag: Nullable<String>,
+    shallow: bool,
+) -> ExternalPtr<LanceTable> {
+    let rt = get_runtime();
+    let mut builder = conn.inner.clone_table(target_name, source_uri);
+    if let Nullable::NotNull(v) = source_version {
+        builder = builder.source_version(v as u64);
+    }
+    if let Nullable::NotNull(t) = source_tag {
+        builder = builder.source_tag(t);
+    }
+    builder = builder.is_shallow(shallow);
+    let table = rt
+        .block_on(builder.execute())
+        .expect("Failed to clone table");
+    ExternalPtr::new(LanceTable { inner: table })
+}
+
+/// The table's URI (location on disk or object store).
+#[extendr]
+fn rust_table_uri(table: &LanceTable) -> String {
+    let rt = get_runtime();
+    rt.block_on(table.inner.uri()).expect("Failed to get table uri")
+}
+
+// ---------------------------------------------------------------------------
+// Tags
+// ---------------------------------------------------------------------------
+
+/// List tags as JSON: [{"tag": "...", "version": N}, ...]
+#[extendr]
+fn rust_tags_list(table: &LanceTable) -> String {
+    let rt = get_runtime();
+    let out: Vec<serde_json::Value> = rt.block_on(async {
+        let tags = table.inner.tags().await.expect("Failed to open tags");
+        let map = tags.list().await.expect("Failed to list tags");
+        let mut v: Vec<(String, u64)> =
+            map.into_iter().map(|(k, c)| (k, c.version)).collect();
+        v.sort_by(|a, b| a.0.cmp(&b.0));
+        v.into_iter()
+            .map(|(k, ver)| serde_json::json!({"tag": k, "version": ver}))
+            .collect()
+    });
+    serde_json::to_string(&out).unwrap()
+}
+
+/// Create (`action` = "create") or move (`action` = "update") a tag.
+#[extendr]
+fn rust_tag_set(table: &LanceTable, tag: &str, version: i64, action: &str) {
+    let rt = get_runtime();
+    rt.block_on(async {
+        let mut tags = table.inner.tags().await.expect("Failed to open tags");
+        match action {
+            "create" => tags.create(tag, version as u64).await,
+            "update" => tags.update(tag, version as u64).await,
+            _ => panic!("Unknown tag action: {}", action),
+        }
+        .expect("Failed to write tag");
+    });
+}
+
+/// Delete a tag.
+#[extendr]
+fn rust_tag_delete(table: &LanceTable, tag: &str) {
+    let rt = get_runtime();
+    rt.block_on(async {
+        let mut tags = table.inner.tags().await.expect("Failed to open tags");
+        tags.delete(tag).await.expect("Failed to delete tag");
+    });
+}
+
+/// Version number a tag points at.
+#[extendr]
+fn rust_tag_version(table: &LanceTable, tag: &str) -> i64 {
+    let rt = get_runtime();
+    rt.block_on(async {
+        let tags = table.inner.tags().await.expect("Failed to open tags");
+        tags.get_version(tag).await.expect("Failed to resolve tag") as i64
+    })
+}
+
+/// Check out the version a tag points at.
+#[extendr]
+fn rust_checkout_tag(table: &LanceTable, tag: &str) {
+    let rt = get_runtime();
+    rt.block_on(table.inner.checkout_tag(tag))
+        .expect("Failed to checkout tag");
+}
+
 // ---------------------------------------------------------------------------
 // Data modification
 // ---------------------------------------------------------------------------
@@ -236,6 +342,7 @@ fn parse_distance_type(metric: &str) -> lancedb::DistanceType {
     match metric.to_lowercase().as_str() {
         "cosine" => lancedb::DistanceType::Cosine,
         "dot" => lancedb::DistanceType::Dot,
+        "hamming" => lancedb::DistanceType::Hamming,
         _ => lancedb::DistanceType::L2,
     }
 }
@@ -301,6 +408,9 @@ fn rust_create_index(
             if let Some(np) = get_u32("num_partitions") {
                 b = b.num_partitions(np);
             }
+            if let Some(tps) = get_u32("target_partition_size") {
+                b = b.target_partition_size(tps);
+            }
             if let Some(nsv) = get_u32("num_sub_vectors") {
                 b = b.num_sub_vectors(nsv);
             }
@@ -314,6 +424,46 @@ fn rust_create_index(
                 b = b.max_iterations(mi);
             }
             lancedb::index::Index::IvfPq(b)
+        }
+        "ivf_rq" => {
+            let mut b =
+                lancedb::index::vector::IvfRqIndexBuilder::default().distance_type(dist);
+            if let Some(np) = get_u32("num_partitions") {
+                b = b.num_partitions(np);
+            }
+            if let Some(tps) = get_u32("target_partition_size") {
+                b = b.target_partition_size(tps);
+            }
+            if let Some(nb) = get_u32("num_bits") {
+                b = b.num_bits(nb);
+            }
+            if let Some(sr) = get_u32("sample_rate") {
+                b = b.sample_rate(sr);
+            }
+            if let Some(mi) = get_u32("max_iterations") {
+                b = b.max_iterations(mi);
+            }
+            lancedb::index::Index::IvfRq(b)
+        }
+        "ivf_hnsw_flat" => {
+            let mut b = lancedb::index::vector::IvfHnswFlatIndexBuilder::default()
+                .distance_type(dist);
+            if let Some(np) = get_u32("num_partitions") {
+                b = b.num_partitions(np);
+            }
+            if let Some(sr) = get_u32("sample_rate") {
+                b = b.sample_rate(sr);
+            }
+            if let Some(mi) = get_u32("max_iterations") {
+                b = b.max_iterations(mi);
+            }
+            if let Some(m) = get_u32("m") {
+                b = b.num_edges(m);
+            }
+            if let Some(efc) = get_u32("ef_construction") {
+                b = b.ef_construction(efc);
+            }
+            lancedb::index::Index::IvfHnswFlat(b)
         }
         "ivf_flat" => {
             let mut b =
@@ -383,6 +533,9 @@ fn rust_create_index(
     if replace {
         builder = builder.replace(true);
     }
+    if let Some(name) = cfg.get("name").and_then(|v| v.as_str()) {
+        builder = builder.name(name.to_string());
+    }
 
     rt.block_on(builder.execute())
         .expect("Failed to create index");
@@ -415,6 +568,26 @@ fn rust_drop_index(table: &LanceTable, name: &str) {
     let rt = get_runtime();
     rt.block_on(table.inner.drop_index(name))
         .expect("Failed to drop index");
+}
+
+/// Index statistics as JSON (null if no such index).
+#[extendr]
+fn rust_index_stats(table: &LanceTable, name: &str) -> String {
+    let rt = get_runtime();
+    let st = rt
+        .block_on(table.inner.index_stats(name))
+        .expect("Failed to get index stats");
+    match st {
+        None => "null".to_string(),
+        Some(s) => serde_json::json!({
+            "num_indexed_rows": s.num_indexed_rows,
+            "num_unindexed_rows": s.num_unindexed_rows,
+            "index_type": format!("{:?}", s.index_type),
+            "distance_type": s.distance_type.map(|d| format!("{:?}", d)),
+            "num_indices": s.num_indices,
+        })
+        .to_string(),
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -646,6 +819,50 @@ fn build_fts_query(search_cfg: &serde_json::Value) -> Option<FullTextSearchQuery
         })
 }
 
+/// Apply vector-search parameters common to "search" and "hybrid" modes.
+fn apply_vector_params(
+    mut builder: lancedb::query::VectorQuery,
+    cfg: &serde_json::Value,
+) -> lancedb::query::VectorQuery {
+    if let Some(np) = cfg.get("nprobes").and_then(|v| v.as_u64()) {
+        builder = builder.nprobes(np as usize).expect("nprobes must be > 0");
+    }
+    if let Some(n) = cfg.get("minimum_nprobes").and_then(|v| v.as_u64()) {
+        builder = builder
+            .minimum_nprobes(n as usize)
+            .expect("invalid minimum_nprobes");
+    }
+    if let Some(n) = cfg.get("maximum_nprobes").and_then(|v| v.as_u64()) {
+        builder = builder
+            .maximum_nprobes(Some(n as usize))
+            .expect("invalid maximum_nprobes");
+    }
+    if let Some(e) = cfg.get("search_effort").and_then(|v| v.as_f64()) {
+        builder = builder.search_effort(e).expect("search_effort must be in [0, 1]");
+    }
+    if let Some(m) = cfg.get("approx_mode").and_then(|v| v.as_str()) {
+        let mode = match m.to_lowercase().as_str() {
+            "fast" => lancedb::ApproxMode::Fast,
+            "accurate" => lancedb::ApproxMode::Accurate,
+            _ => lancedb::ApproxMode::Normal,
+        };
+        builder = builder.approx_mode(mode);
+    }
+    if let Some(rf) = cfg.get("refine_factor").and_then(|v| v.as_u64()) {
+        builder = builder.refine_factor(rf as u32);
+    }
+    if let Some(ef) = cfg.get("ef").and_then(|v| v.as_u64()) {
+        builder = builder.ef(ef as usize);
+    }
+    if let Some(col) = cfg.get("column").and_then(|v| v.as_str()) {
+        builder = builder.column(col);
+    }
+    if let Some(dt) = cfg.get("distance_type").and_then(|v| v.as_str()) {
+        builder = builder.distance_type(parse_distance_type(dt));
+    }
+    builder
+}
+
 /// Execute a query plan and return Arrow IPC bytes.
 #[extendr]
 fn rust_execute_query(
@@ -674,21 +891,7 @@ fn rust_execute_query(
                     .vector_search(query_vec)
                     .expect("Failed to create vector search");
 
-                if let Some(np) = search_cfg.get("nprobes").and_then(|v| v.as_u64()) {
-                    builder = builder.nprobes(np as usize).expect("nprobes must be > 0");
-                }
-                if let Some(rf) = search_cfg.get("refine_factor").and_then(|v| v.as_u64()) {
-                    builder = builder.refine_factor(rf as u32);
-                }
-                if let Some(ef) = search_cfg.get("ef").and_then(|v| v.as_u64()) {
-                    builder = builder.ef(ef as usize);
-                }
-                if let Some(col) = search_cfg.get("column").and_then(|v| v.as_str()) {
-                    builder = builder.column(col);
-                }
-                if let Some(dt) = search_cfg.get("distance_type").and_then(|v| v.as_str()) {
-                    builder = builder.distance_type(parse_distance_type(dt));
-                }
+                builder = apply_vector_params(builder, &search_cfg);
                 if search_cfg
                     .get("bypass_vector_index")
                     .and_then(|v| v.as_bool())
@@ -725,21 +928,7 @@ fn rust_execute_query(
                     .vector_search(query_vec)
                     .expect("Failed to create hybrid search");
 
-                if let Some(np) = search_cfg.get("nprobes").and_then(|v| v.as_u64()) {
-                    builder = builder.nprobes(np as usize).expect("nprobes must be > 0");
-                }
-                if let Some(rf) = search_cfg.get("refine_factor").and_then(|v| v.as_u64()) {
-                    builder = builder.refine_factor(rf as u32);
-                }
-                if let Some(ef) = search_cfg.get("ef").and_then(|v| v.as_u64()) {
-                    builder = builder.ef(ef as usize);
-                }
-                if let Some(col) = search_cfg.get("column").and_then(|v| v.as_str()) {
-                    builder = builder.column(col);
-                }
-                if let Some(dt) = search_cfg.get("distance_type").and_then(|v| v.as_str()) {
-                    builder = builder.distance_type(parse_distance_type(dt));
-                }
+                builder = apply_vector_params(builder, &search_cfg);
 
                 // Add FTS component
                 if let Some(fts) = build_fts_query(&search_cfg) {
@@ -753,6 +942,12 @@ fn rust_execute_query(
                         _ => NormalizeMethod::Rank,
                     };
                     builder = builder.norm(norm);
+                }
+
+                if let Some(k) = search_cfg.get("rrf_k").and_then(|v| v.as_f64()) {
+                    builder = builder.rerank(std::sync::Arc::new(
+                        lancedb::rerankers::rrf::RRFReranker::new(k as f32),
+                    ));
                 }
 
                 builder = apply_common_ops(builder, &ops);
@@ -838,6 +1033,15 @@ extendr_module! {
     fn rust_open_table;
     fn rust_create_table;
     fn rust_table_name;
+    fn rust_rename_table;
+    fn rust_clone_table;
+    fn rust_table_uri;
+    fn rust_tags_list;
+    fn rust_tag_set;
+    fn rust_tag_delete;
+    fn rust_tag_version;
+    fn rust_checkout_tag;
+    fn rust_index_stats;
     fn rust_table_schema_json;
     fn rust_count_rows;
     fn rust_add_data;

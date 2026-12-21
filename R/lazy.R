@@ -20,6 +20,14 @@
 #'   instead of using the index. Default `FALSE`.
 #' @param distance_range Numeric vector of length 2 `c(lower, upper)`. Only
 #'   return results within this distance range. Default `NULL` (no range filter).
+#' @param minimum_nprobes,maximum_nprobes Integers. Lower and upper bounds on
+#'   the number of IVF partitions searched when letting LanceDB choose adaptively
+#'   (leave `nprobes` unset). Default `NULL` (LanceDB's defaults).
+#' @param search_effort Numeric in `[0, 1]`. Trades speed for recall when
+#'   probing partitions adaptively; higher is more thorough. Default `NULL`
+#'   (LanceDB's default, 0.5).
+#' @param approx_mode One of `"fast"`, `"normal"`, `"accurate"`. Prefer lower
+#'   latency or higher recall. Default `NULL` (`"normal"`).
 #'
 #' @return A `lancedb_lazy` object.
 #'
@@ -57,7 +65,11 @@ lancedb_search <- function(table, query_vector,
                             column = NULL,
                             distance_type = NULL,
                             bypass_vector_index = FALSE,
-                            distance_range = NULL) {
+                            distance_range = NULL,
+                            minimum_nprobes = NULL,
+                            maximum_nprobes = NULL,
+                            search_effort = NULL,
+                            approx_mode = NULL) {
   stopifnot(inherits(table, "lancedb_table"))
   stopifnot(is.numeric(query_vector), length(query_vector) > 0)
 
@@ -69,6 +81,9 @@ lancedb_search <- function(table, query_vector,
   if (!is.null(column)) search_config$column <- as.character(column)
   if (!is.null(distance_type)) search_config$distance_type <- as.character(distance_type)
   if (isTRUE(bypass_vector_index)) search_config$bypass_vector_index <- TRUE
+  search_config <- add_adaptive_search_params(
+    search_config, minimum_nprobes, maximum_nprobes, search_effort, approx_mode
+  )
 
   # Distance range filter: numeric vector of length 2 (lower, upper) or named list
 
@@ -201,6 +216,10 @@ lancedb_scan <- function(table) {
 #'   `"dot"`). Default `NULL`.
 #' @param norm Character. Score normalization method for merging: `"rank"`
 #'   (reciprocal rank fusion, default) or `"score"` (score-based).
+#' @param rrf_k Numeric. Constant `k` of the reciprocal-rank-fusion reranker
+#'   used to merge vector and full-text results. Default `NULL` (LanceDB's 60).
+#' @param minimum_nprobes,maximum_nprobes,search_effort,approx_mode See
+#'   [lancedb_search()].
 #'
 #' @return A `lancedb_lazy` object in `"hybrid"` mode.
 #'
@@ -231,7 +250,12 @@ lancedb_hybrid_search <- function(table, query_vector, query_text,
                                    ef = NULL,
                                    column = NULL,
                                    distance_type = NULL,
-                                   norm = "rank") {
+                                   norm = "rank",
+                                   rrf_k = NULL,
+                                   minimum_nprobes = NULL,
+                                   maximum_nprobes = NULL,
+                                   search_effort = NULL,
+                                   approx_mode = NULL) {
   stopifnot(inherits(table, "lancedb_table"))
   stopifnot(is.numeric(query_vector), length(query_vector) > 0)
   stopifnot(is.character(query_text), length(query_text) == 1, nchar(query_text) > 0)
@@ -247,6 +271,13 @@ lancedb_hybrid_search <- function(table, query_vector, query_text,
   if (!is.null(column)) search_config$column <- as.character(column)
   if (!is.null(distance_type)) search_config$distance_type <- as.character(distance_type)
   if (!is.null(norm)) search_config$norm <- match.arg(norm, c("rank", "score"))
+  if (!is.null(rrf_k)) {
+    stopifnot(is.numeric(rrf_k), length(rrf_k) == 1, rrf_k > 0)
+    search_config$rrf_k <- as.numeric(rrf_k)
+  }
+  search_config <- add_adaptive_search_params(
+    search_config, minimum_nprobes, maximum_nprobes, search_effort, approx_mode
+  )
 
   new_lancedb_lazy(
     table = table,
@@ -527,6 +558,7 @@ Call collect() to execute this query.\n")
 #' }
 #'
 #' @export
+#' @aliases show_query
 #' @method show_query lancedb_lazy
 show_query.lancedb_lazy <- function(x, ...) {
   stopifnot(inherits(x, "lancedb_lazy"))
@@ -591,4 +623,28 @@ show_query.lancedb_lazy <- function(x, ...) {
   }
   cat("========================\n")
   invisible(x)
+}
+
+
+#' Validate and add adaptive vector-search parameters to a search config
+#' @noRd
+add_adaptive_search_params <- function(cfg, minimum_nprobes, maximum_nprobes,
+                                       search_effort, approx_mode) {
+  if (!is.null(minimum_nprobes)) {
+    stopifnot(is.numeric(minimum_nprobes), length(minimum_nprobes) == 1, minimum_nprobes > 0)
+    cfg$minimum_nprobes <- as.integer(minimum_nprobes)
+  }
+  if (!is.null(maximum_nprobes)) {
+    stopifnot(is.numeric(maximum_nprobes), length(maximum_nprobes) == 1, maximum_nprobes > 0)
+    cfg$maximum_nprobes <- as.integer(maximum_nprobes)
+  }
+  if (!is.null(search_effort)) {
+    stopifnot(is.numeric(search_effort), length(search_effort) == 1,
+              search_effort >= 0, search_effort <= 1)
+    cfg$search_effort <- as.numeric(search_effort)
+  }
+  if (!is.null(approx_mode)) {
+    cfg$approx_mode <- match.arg(approx_mode, c("fast", "normal", "accurate"))
+  }
+  cfg
 }

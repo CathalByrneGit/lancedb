@@ -66,3 +66,19 @@ lancedb_compact_files(tbl)
 # Remove old versions older than 30 days
 lancedb_cleanup_old_versions(tbl, older_than_days = 30)
 ```
+
+## Checking, renaming and creating tables
+
+```{r}
+lancedb_table_exists(con, "items")
+
+# An empty table from a schema, a data.frame prototype or an arrow schema
+tbl <- lancedb_create_empty_table(
+  con, "events",
+  data.frame(id = integer(0), kind = character(0))
+)
+lancedb_add(tbl, data.frame(id = 1:2, kind = c("a", "b")))
+
+# Renaming depends on the catalog; local directory databases refuse it
+lancedb_rename_table(con, "events", "events_v2")
+```

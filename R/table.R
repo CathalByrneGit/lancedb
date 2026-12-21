@@ -603,7 +603,8 @@ lancedb_list_versions <- function(table) {
 #' [lancedb_checkout_latest()] to return to the latest.
 #'
 #' @param table A `lancedb_table` object.
-#' @param version Integer version number to checkout.
+#' @param version Integer version number to checkout, or a character tag name
+#'   created with [lancedb_tag_create()].
 #'
 #' @return The table (invisibly).
 #'
@@ -617,8 +618,13 @@ lancedb_list_versions <- function(table) {
 #' @export
 lancedb_checkout <- function(table, version) {
   stopifnot(inherits(table, "lancedb_table"))
-  stopifnot(is.numeric(version), length(version) == 1)
-  rust_checkout(table$ptr, as.integer(version))
+  if (is.character(version)) {
+    stopifnot(length(version) == 1)
+    rust_checkout_tag(table$ptr, version)
+  } else {
+    stopifnot(is.numeric(version), length(version) == 1)
+    rust_checkout(table$ptr, as.integer(version))
+  }
   invisible(table)
 }
 

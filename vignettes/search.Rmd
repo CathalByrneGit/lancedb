@@ -95,3 +95,30 @@ results <- lancedb_hybrid_search(tbl, query_vec, "deep learning",
                                   fts_columns = c("title", "abstract")) %>%
   collect()
 ```
+
+## Adaptive probing
+
+When `nprobes` is left unset, LanceDB chooses how many IVF partitions to search.
+You can bound or steer that choice:
+
+```{r}
+lancedb_search(tbl, query_vec,
+               minimum_nprobes = 4,     # always look at least this many partitions
+               maximum_nprobes = 32,    # never look at more than this many
+               search_effort   = 0.7,   # 0 to 1: higher is more thorough
+               approx_mode     = "accurate") %>%   # "fast", "normal" or "accurate"
+  slice_head(n = 10) %>%
+  collect()
+```
+
+Hybrid search takes the same arguments, plus `rrf_k` to set the constant of the
+reciprocal-rank-fusion reranker that merges the two result lists:
+
+```{r}
+lancedb_hybrid_search(tbl, query_vec, "neural networks", rrf_k = 30) %>%
+  slice_head(n = 10) %>%
+  collect()
+```
+
+The Hamming metric (`distance_type = "hamming"`) is available for binary
+vectors.

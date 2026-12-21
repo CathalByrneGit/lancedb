@@ -42,3 +42,34 @@ lancedb_checkout_latest(tbl)
 lancedb_checkout(tbl, version = 1)
 lancedb_restore(tbl)
 ```
+
+## Tags
+
+Version numbers are easy to lose track of. A tag gives a version a name:
+
+```{r}
+lancedb_tag_create(tbl, "before-cleanup")        # tags the current version
+lancedb_add(tbl, new_rows)
+
+lancedb_tags_list(tbl)                           # data.frame: tag, version
+lancedb_tag_version(tbl, "before-cleanup")
+
+# Travel back by tag instead of number
+lancedb_checkout(tbl, "before-cleanup")
+lancedb_checkout_latest(tbl)
+
+# Move or remove a tag
+lancedb_tag_update(tbl, "before-cleanup", version = 5)
+lancedb_tag_delete(tbl, "before-cleanup")
+```
+
+## Cloning a version
+
+A shallow clone creates a new table that reads the source table's data at a
+chosen version or tag, without copying it. It is a cheap way to snapshot a
+table before an experiment.
+
+```{r}
+snap <- lancedb_clone_table(con, "items_snapshot", tbl, tag = "before-cleanup")
+# or: lancedb_clone_table(con, "items_snapshot", tbl, version = 3)
+```

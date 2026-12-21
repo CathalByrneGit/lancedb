@@ -35,6 +35,15 @@ SEXP wrap__rust_restore(SEXP table);
 SEXP wrap__rust_compact_files(SEXP table);
 SEXP wrap__rust_cleanup_old_versions(SEXP table, SEXP older_than_days);
 SEXP wrap__rust_execute_query(SEXP table, SEXP mode, SEXP qvec, SEXP ops_json, SEXP search_config_json);
+SEXP wrap__rust_rename_table(SEXP conn, SEXP old_name, SEXP new_name);
+SEXP wrap__rust_clone_table(SEXP conn, SEXP target_name, SEXP source_uri, SEXP source_version, SEXP source_tag, SEXP shallow);
+SEXP wrap__rust_table_uri(SEXP table);
+SEXP wrap__rust_tags_list(SEXP table);
+SEXP wrap__rust_tag_set(SEXP table, SEXP tag, SEXP version, SEXP action);
+SEXP wrap__rust_tag_delete(SEXP table, SEXP tag);
+SEXP wrap__rust_tag_version(SEXP table, SEXP tag);
+SEXP wrap__rust_checkout_tag(SEXP table, SEXP tag);
+SEXP wrap__rust_index_stats(SEXP table, SEXP name);
 
 static const R_CallMethodDef CallEntries[] = {
     {"wrap__rust_connect",                         (DL_FUNC) &wrap__rust_connect, 1},
@@ -64,6 +73,15 @@ static const R_CallMethodDef CallEntries[] = {
     {"wrap__rust_compact_files",                   (DL_FUNC) &wrap__rust_compact_files, 1},
     {"wrap__rust_cleanup_old_versions",            (DL_FUNC) &wrap__rust_cleanup_old_versions, 2},
     {"wrap__rust_execute_query",                   (DL_FUNC) &wrap__rust_execute_query, 5},
+    {"wrap__rust_rename_table", (DL_FUNC) &wrap__rust_rename_table, 3},
+    {"wrap__rust_clone_table", (DL_FUNC) &wrap__rust_clone_table, 6},
+    {"wrap__rust_table_uri", (DL_FUNC) &wrap__rust_table_uri, 1},
+    {"wrap__rust_tags_list", (DL_FUNC) &wrap__rust_tags_list, 1},
+    {"wrap__rust_tag_set", (DL_FUNC) &wrap__rust_tag_set, 4},
+    {"wrap__rust_tag_delete", (DL_FUNC) &wrap__rust_tag_delete, 2},
+    {"wrap__rust_tag_version", (DL_FUNC) &wrap__rust_tag_version, 2},
+    {"wrap__rust_checkout_tag", (DL_FUNC) &wrap__rust_checkout_tag, 2},
+    {"wrap__rust_index_stats", (DL_FUNC) &wrap__rust_index_stats, 2},
     {NULL, NULL, 0}
 };
 

@@ -13,7 +13,11 @@ lancedb_search(
   column = NULL,
   distance_type = NULL,
   bypass_vector_index = FALSE,
-  distance_range = NULL
+  distance_range = NULL,
+  minimum_nprobes = NULL,
+  maximum_nprobes = NULL,
+  search_effort = NULL,
+  approx_mode = NULL
 )
 }
 \arguments{
@@ -41,6 +45,17 @@ instead of using the index. Default \code{FALSE}.}
 
 \item{distance_range}{Numeric vector of length 2 \code{c(lower, upper)}. Only
 return results within this distance range. Default \code{NULL} (no range filter).}
+
+\item{minimum_nprobes, maximum_nprobes}{Integers. Lower and upper bounds on
+the number of IVF partitions searched when letting LanceDB choose adaptively
+(leave \code{nprobes} unset). Default \code{NULL} (LanceDB's defaults).}
+
+\item{search_effort}{Numeric in \verb{[0, 1]}. Trades speed for recall when
+probing partitions adaptively; higher is more thorough. Default \code{NULL}
+(LanceDB's default, 0.5).}
+
+\item{approx_mode}{One of \code{"fast"}, \code{"normal"}, \code{"accurate"}. Prefer lower
+latency or higher recall. Default \code{NULL} (\code{"normal"}).}
 }
 \value{
 A \code{lancedb_lazy} object.
