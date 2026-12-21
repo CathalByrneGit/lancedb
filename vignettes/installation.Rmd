@@ -1,0 +1,56 @@
+---
+title: "Installation"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Installation}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
+```
+
+```{r}
+# install.packages("remotes")
+remotes::install_github("CathalByrneGit/lancedb")
+```
+
+## Prebuilt binaries
+
+For tagged releases (`v<Version>`), installation downloads a prebuilt native
+library for your platform and verifies its SHA-256 checksum. No Rust toolchain
+is needed and install takes seconds.
+
+| Platform | Status |
+|---|---|
+| Linux x86_64, aarch64 | published |
+| macOS arm64 | published |
+| macOS x86_64, Windows | best effort |
+
+## Building from source
+
+If no prebuilt library exists for your platform or version (for example when
+installing a development commit), the package compiles LanceDB's Rust code.
+The first build takes 10-30 minutes because LanceDB pulls in DataFusion, Arrow
+and Lance. You need:
+
+- R >= 4.0
+- Rust >= 1.70, from [rustup.rs](https://rustup.rs/)
+- `protoc` (Protocol Buffers compiler):
+  - Debian/Ubuntu: `sudo apt-get install -y protobuf-compiler`
+  - macOS: `brew install protobuf`
+  - Windows: `choco install protoc`
+- The system dependencies of the `arrow` R package
+
+To force a source build even when a prebuilt library is available:
+
+```{r}
+Sys.setenv(LANCEDB_BUILD_FROM_SOURCE = "true")
+```
+
+## For maintainers
+
+Push a tag matching `DESCRIPTION`'s version (for example `v0.1.0`). The
+`release-binaries` workflow builds the library for each platform and attaches it
+to the release.

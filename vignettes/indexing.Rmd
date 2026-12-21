@@ -1,0 +1,48 @@
+---
+title: "Indexing"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Indexing}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
+```
+
+Indexes make filtering, vector search and full-text search fast. Scalar, vector and full-text indexes are created with `lancedb_create_index()`.
+
+```{r}
+library(lancedb)
+library(dplyr)
+```
+
+## Indexing
+
+```{r}
+# Scalar index for fast filtering
+lancedb_create_index(tbl, "category", index_type = "btree")
+
+# Vector index with custom parameters
+lancedb_create_index(tbl, "vec", index_type = "ivf_pq",
+                     metric = "cosine", num_partitions = 256,
+                     num_sub_vectors = 16)
+
+# HNSW vector index (high recall)
+lancedb_create_index(tbl, "vec", index_type = "ivf_hnsw_sq",
+                     metric = "cosine", m = 20, ef_construction = 300)
+
+# Full-text search with stemming + phrase support
+lancedb_create_index(tbl, "text", index_type = "fts",
+                     with_position = TRUE, language = "English",
+                     stem = TRUE, remove_stop_words = TRUE)
+
+# FTS with n-gram tokenizer for substring matching
+lancedb_create_index(tbl, "text", index_type = "fts",
+                     base_tokenizer = "ngram")
+
+# List and drop indices
+lancedb_list_indices(tbl)
+lancedb_drop_index(tbl, "my_index")
+```

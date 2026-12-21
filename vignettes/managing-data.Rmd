@@ -1,0 +1,64 @@
+---
+title: "Updating data and evolving the schema"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Updating data and evolving the schema}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
+```
+
+Update rows, upsert with merge-insert, change the schema, and keep the table compact.
+
+```{r}
+library(lancedb)
+library(dplyr)
+```
+
+## Update Rows
+
+```{r}
+# Set all scores to 0
+lancedb_update(tbl, values = list(score = "0"))
+
+# Update matching rows with a computed value
+lancedb_update(tbl, values = list(score = "score * 2"), where = "category = 'A'")
+```
+
+## Upsert (Merge Insert)
+
+```{r}
+new_data <- data.frame(id = c(1, 999), name = c("updated", "new_item"))
+
+# Upsert: update existing, insert new
+lancedb_merge_insert(tbl, new_data, on = "id")
+
+# Insert only if not exists
+lancedb_merge_insert(tbl, new_data, on = "id", when_matched_update_all = FALSE)
+```
+
+## Schema Evolution
+
+```{r}
+# Add a computed column
+lancedb_add_columns(tbl, list(score_doubled = "score * 2"))
+
+# Rename a column
+lancedb_alter_columns(tbl, list(list(path = "old_name", rename = "new_name")))
+
+# Drop columns
+lancedb_drop_columns(tbl, c("temp_col", "debug_info"))
+```
+
+## Table Optimization
+
+```{r}
+# Compact small files after many appends
+lancedb_compact_files(tbl)
+
+# Remove old versions older than 30 days
+lancedb_cleanup_old_versions(tbl, older_than_days = 30)
+```

@@ -1,0 +1,40 @@
+---
+title: "Versioning and time travel"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Versioning and time travel}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
+```
+
+Every write creates a new table version. You can inspect history, check out an older version, or restore it as the new current version.
+
+```{r}
+library(lancedb)
+library(dplyr)
+```
+
+## Versioning (Time Travel)
+
+```{r}
+# Check current version
+lancedb_table_version(tbl)
+
+# List version history
+lancedb_list_versions(tbl)
+
+# Travel back in time
+lancedb_checkout(tbl, version = 1)
+old_data <- lancedb_head(tbl)
+
+# Return to latest
+lancedb_checkout_latest(tbl)
+
+# Or restore old version as new current version
+lancedb_checkout(tbl, version = 1)
+lancedb_restore(tbl)
+```

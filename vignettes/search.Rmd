@@ -1,0 +1,93 @@
+---
+title: "Vector, full-text and hybrid search"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Vector, full-text and hybrid search}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
+```
+
+LanceDB supports nearest-neighbour search over vector columns, BM25 full-text search, and hybrid search that merges both. The examples assume a table `tbl` with a vector column and a text column.
+
+```{r}
+library(lancedb)
+library(dplyr)
+```
+
+## Tuned Vector Search
+
+```{r}
+# Search with more IVF probes for higher recall
+results <- lancedb_search(tbl, query_vec,
+                          nprobes = 50,
+                          refine_factor = 10) %>%
+  slice_head(n = 20) %>%
+  collect()
+
+# Search specific vector column with HNSW ef parameter
+results <- lancedb_search(tbl, query_vec,
+                          column = "embedding",
+                          ef = 64,
+                          distance_type = "cosine") %>%
+  collect()
+
+# Exhaustive flat search (no index)
+results <- lancedb_search(tbl, query_vec,
+                          bypass_vector_index = TRUE) %>%
+  collect()
+
+# Distance range filtering
+results <- lancedb_search(tbl, query_vec,
+                          distance_range = c(0.0, 0.5)) %>%
+  collect()
+```
+
+## Full-Text Search
+
+```{r}
+# Create FTS index first
+lancedb_create_index(tbl, "content", index_type = "fts",
+                     with_position = TRUE, stem = TRUE)
+
+# Search for terms
+results <- lancedb_fts_search(tbl, "machine learning") %>%
+  select(title, content) %>%
+  slice_head(n = 10) %>%
+  collect()
+
+# Search specific columns
+results <- lancedb_fts_search(tbl, "neural networks",
+                               columns = c("title", "abstract")) %>%
+  collect()
+```
+
+## Hybrid Search (Vector + Full-Text)
+
+```{r}
+# Create both vector and FTS indices
+lancedb_create_index(tbl, "vec", index_type = "ivf_pq", metric = "cosine")
+lancedb_create_index(tbl, "content", index_type = "fts",
+                     with_position = TRUE, stem = TRUE)
+
+# Hybrid search: combines vector similarity and text relevance
+results <- lancedb_hybrid_search(tbl, query_vec, "machine learning") %>%
+  select(title, content) %>%
+  slice_head(n = 10) %>%
+  collect()
+
+# Score-based normalization (instead of default RRF)
+results <- lancedb_hybrid_search(tbl, query_vec, "neural networks",
+                                  norm = "score",
+                                  column = "embedding",
+                                  distance_type = "cosine") %>%
+  collect()
+
+# Restrict FTS to specific columns
+results <- lancedb_hybrid_search(tbl, query_vec, "deep learning",
+                                  fts_columns = c("title", "abstract")) %>%
+  collect()
+```
