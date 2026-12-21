@@ -8,15 +8,15 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
-    permissions:
-      contents: write
-      statuses: write
     steps:
       - uses: actions/checkout@v4
 
@@ -24,30 +24,39 @@ jobs:
         with:
           use-public-rspm: true
 
-      # The site build installs the package, which needs its native library.
-      # Until a v<Version> release has prebuilt binaries attached, that means
-      # compiling LanceDB's Rust code (slow: 10-30 minutes). Once a release
-      # exists, configure downloads the prebuilt library instead.
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: arduino/setup-protoc@v3
+      - uses: yihui/actions/setup-r-dependencies@9d8ab284cbf53e1dfd4a9508b45b141dcd2f64ab
         with:
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
-
-      # Installs DESCRIPTION deps (incl. Suggests, so the litedown vignettes
-      # build), then R CMD build + INSTALL of the package itself ("."). No
-      # pandoc: the vignettes use litedown's engine, which renders on its own.
-      - uses: yihui/actions/setup-r-dependencies@HEAD
-        with:
-          extra-packages: litedown xfun .
+          dependencies: 'Depends, Imports, LinkingTo'
+          extra-packages: litedown xfun
           r-universe: yihui
 
-      - uses: yihui/actions/litedown-site@HEAD
+      # litedown reads installed Rd metadata and renders the source vignettes
+      # with eval disabled. Keep the native build in R-CMD-check.
+      - name: Install documentation metadata without compiling Rust
+        run: |
+          pkg="$RUNNER_TEMP/lancedb"
+          mkdir -p "$pkg"
+          cp -R DESCRIPTION NAMESPACE R man "$pkg/"
+          sed -i '/^useDynLib(/d' "$pkg/NAMESPACE"
+          R CMD INSTALL "$pkg"
+
+      - uses: yihui/actions/litedown-site@9d8ab284cbf53e1dfd4a9508b45b141dcd2f64ab
         with:
           site-dir: 'site'
           # The action always copies litedown's template playground/ in; this
           # package links a compiled engine and has no WASM build, so drop it.
           # The default cleanup is extended, not replaced.
           cleanup: 'rm -f *.Rmd *.yml _* articles/*.Rmd doc/*.Rmd && rm -rf playground'
+
+      - name: Verify the homepage, reference and every guide
+        run: |
+          set -eu
+          for page in index manual articles; do
+            test -s "site/$page.html"
+          done
+          for guide in vignettes/*.Rmd; do
+            test -s "site/articles/$(basename "$guide" .Rmd).html"
+          done
 
       # PR builds: upload the rendered site as a downloadable preview artifact.
       - if: github.event_name == 'pull_request'
@@ -57,22 +66,21 @@ jobs:
           name: site-preview
           path: 'site'
 
-      # Pushes: replace the gh-pages branch contents with the new site.
-      - name: Deploy to gh-pages
-        if: github.event_name != 'pull_request'
-        run: |
-          tmp=$(mktemp -d)
-          cp -r site/. "$tmp"
-          touch "$tmp/.nojekyll"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if git fetch origin gh-pages; then
-            git switch gh-pages
-          else
-            git switch --orphan gh-pages
-            git rm -rf . 2>/dev/null || true
-          fi
-          find . -maxdepth 1 ! -name .git ! -name . -exec rm -rf {} +
-          cp -r "$tmp"/. .
-          git add -A
-          git diff --cached --quiet || (git commit -m "deploy site" && git push origin gh-pages)
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
