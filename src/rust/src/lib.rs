@@ -1,7 +1,6 @@
 use arrow_ipc::writer::StreamWriter;
 use extendr_api::prelude::*;
 use futures::TryStreamExt;
-use std::pin::Pin;
 
 use lancedb::index::scalar::FullTextSearchQuery;
 use lancedb::query::{ExecutableQuery, QueryBase, Select};
@@ -956,7 +955,7 @@ fn rust_execute_query(
     qvec: Nullable<Vec<f64>>,
     ops_json: &str,
     search_config_json: &str,
-) -> Raw {
+) -> Robj {
     let rt = get_runtime();
     let ops: Vec<serde_json::Value> =
         serde_json::from_str(ops_json).expect("Invalid ops JSON");
@@ -974,7 +973,7 @@ fn rust_execute_query(
                 let mut builder = table
                     .inner
                     .vector_search(query_vec)
-                    .expect("Failed to create vector search");
+                    .map_err(|e| format!("Failed to create vector search: {e}"))?;
 
                 builder = apply_vector_params(builder, &search_cfg);
                 if search_cfg
@@ -999,7 +998,7 @@ fn rust_execute_query(
 
                 builder = apply_common_ops(builder, &ops);
 
-                let stream = builder.execute().await.expect("Failed to execute search");
+                let stream = builder.execute().await.map_err(|e| format!("Failed to execute search: {e}"))?;
                 stream_to_ipc_bytes(stream).await
             }
             "hybrid" => {
@@ -1011,7 +1010,7 @@ fn rust_execute_query(
                 let mut builder = table
                     .inner
                     .vector_search(query_vec)
-                    .expect("Failed to create hybrid search");
+                    .map_err(|e| format!("Failed to create hybrid search: {e}"))?;
 
                 builder = apply_vector_params(builder, &search_cfg);
 
@@ -1037,7 +1036,7 @@ fn rust_execute_query(
 
                 builder = apply_common_ops(builder, &ops);
 
-                let stream = builder.execute().await.expect("Failed to execute hybrid search");
+                let stream = builder.execute().await.map_err(|e| format!("Failed to execute hybrid search: {e}"))?;
                 stream_to_ipc_bytes(stream).await
             }
             "fts" | "scan" => {
@@ -1049,13 +1048,17 @@ fn rust_execute_query(
 
                 builder = apply_common_ops(builder, &ops);
 
-                let stream = builder.execute().await.expect("Failed to execute scan/fts");
+                let stream = builder.execute().await.map_err(|e| format!("Failed to execute scan/fts: {e}"))?;
                 stream_to_ipc_bytes(stream).await
             }
             _ => panic!("Unknown mode: {}", mode),
         }
     });
-    Raw::from_bytes(&buf)
+    // Signal errors in R after the runtime and IPC writer have unwound.
+    match buf {
+        Ok(bytes) => Raw::from_bytes(&bytes).into(),
+        Err(message) => message.into(),
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1080,30 +1083,22 @@ fn ipc_to_batches(
     (schema, batches)
 }
 
-/// Convert a SendableRecordBatchStream into IPC bytes.
+/// Write the schema even when the query yields no batches.
 async fn stream_to_ipc_bytes(
-    stream: Pin<Box<dyn futures::Stream<Item = std::result::Result<arrow_array::RecordBatch, lancedb::Error>> + Send>>,
-) -> Vec<u8> {
-    let batches: Vec<arrow_array::RecordBatch> = stream
-        .try_collect()
-        .await
-        .expect("Failed to collect query results");
-
-    if batches.is_empty() {
-        return Vec::new();
-    }
-
-    let schema = batches[0].schema();
+    mut stream: lancedb::arrow::SendableRecordBatchStream,
+) -> std::result::Result<Vec<u8>, String> {
     let mut buf = Vec::new();
     {
-        let mut writer = StreamWriter::try_new(&mut buf, &schema)
-            .expect("Failed to create IPC writer");
-        for batch in &batches {
-            writer.write(batch).expect("Failed to write batch");
+        let mut writer = StreamWriter::try_new(&mut buf, &stream.schema())
+            .map_err(|e| format!("Failed to create IPC writer: {e}"))?;
+        while let Some(batch) = stream.try_next().await
+            .map_err(|e| format!("Failed to read query results: {e}"))?
+        {
+            writer.write(&batch).map_err(|e| format!("Failed to write batch: {e}"))?;
         }
-        writer.finish().expect("Failed to finish IPC stream");
+        writer.finish().map_err(|e| format!("Failed to finish IPC stream: {e}"))?;
     }
-    buf
+    Ok(buf)
 }
 
 // Macro to generate wrappers

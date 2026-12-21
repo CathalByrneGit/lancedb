@@ -209,12 +209,9 @@ collect.lancedb_lazy <- function(x, ..., as = c("data.frame", "arrow")) {
     search_config_json
   )
 
-  # Handle empty result
-  if (length(ipc_bytes) == 0) {
-    if (as == "arrow") {
-      return(arrow::arrow_table())
-    }
-    return(data.frame())
+  # Native execution returns raw IPC on success or a diagnostic on failure.
+  if (is.character(ipc_bytes)) {
+    stop(ipc_bytes, call. = FALSE)
   }
 
   # Decode IPC bytes via Arrow
