@@ -6,13 +6,29 @@ Built on **Rust bindings** via [extendr](https://extendr.github.io/), with a **l
 
 ## Installation
 
-Requires Rust toolchain (cargo >= 1.70).
-
 ```r
-# Install from source (development)
 # install.packages("remotes")
 remotes::install_github("CathalByrneGit/lancedb")
 ```
+
+**Prebuilt binaries.** For tagged releases (`v<Version>`), installation
+downloads a prebuilt native library for your platform (checksum-verified), so
+no Rust toolchain is needed and install takes seconds. Platforms published:
+Linux x86_64 and aarch64, macOS arm64 (macOS x86_64 and Windows are
+best-effort).
+
+**Building from source.** If no prebuilt library exists for your platform or
+version (for example when installing a development commit), the package
+compiles LanceDB's Rust code. This needs Rust (cargo >= 1.70) and `protoc`,
+and takes 10-30 minutes the first time. To force this path even when a
+prebuilt library is available:
+
+```r
+Sys.setenv(LANCEDB_BUILD_FROM_SOURCE = "true")
+```
+
+Maintainers: push a tag matching `DESCRIPTION`'s version (e.g. `v0.1.0`) and
+the `release-binaries` workflow builds and attaches the libraries.
 
 ## Quick Start
 

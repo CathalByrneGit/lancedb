@@ -1,0 +1,90 @@
+name: release-binaries
+
+# Builds the Rust static library once per platform when a version tag is
+# pushed, and attaches it to the GitHub release. configure then downloads it
+# instead of compiling LanceDB from source on the user's machine.
+#
+# Tag must match DESCRIPTION Version, e.g. Version: 0.1.0 -> tag v0.1.0.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.triple }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    continue-on-error: ${{ matrix.experimental || false }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Oldest glibc we can get, so the archive links on older distros.
+          - { os: ubuntu-22.04,     triple: x86_64-unknown-linux-gnu }
+          - { os: ubuntu-22.04-arm, triple: aarch64-unknown-linux-gnu }
+          - { os: macos-latest,     triple: aarch64-apple-darwin }
+          - { os: macos-13,         triple: x86_64-apple-darwin, experimental: true }
+          # Windows links against Rtools' MinGW; best effort until proven.
+          - { os: windows-latest,   triple: x86_64-pc-windows-gnu, experimental: true }
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.triple }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src/rust
+          key: release-${{ matrix.triple }}
+
+      - uses: arduino/setup-protoc@v3
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Put Rtools MinGW on PATH (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: echo "C:/rtools45/x86_64-w64-mingw32.static.posix/bin;C:/rtools45/usr/bin" >> "$GITHUB_PATH"
+
+      - name: Build static library
+        shell: bash
+        working-directory: src/rust
+        run: cargo build --release --lib --target ${{ matrix.triple }}
+
+      - name: Package and checksum
+        shell: bash
+        run: |
+          NAME="liblancedb_r-${{ matrix.triple }}.a.gz"
+          gzip -9c "src/rust/target/${{ matrix.triple }}/release/liblancedb_r.a" > "$NAME"
+          if command -v sha256sum >/dev/null; then sha256sum "$NAME" > "$NAME.sha256"
+          else shasum -a 256 "$NAME" > "$NAME.sha256"; fi
+          ls -la "$NAME"*
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lib-${{ matrix.triple }}
+          path: liblancedb_r-*
+
+  publish:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: lib-*
+          merge-multiple: true
+      - name: Attach to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view "${{ github.ref_name }}" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create "${{ github.ref_name }}" --repo "$GITHUB_REPOSITORY" \
+                 --title "${{ github.ref_name }}" --generate-notes
+          gh release upload "${{ github.ref_name }}" liblancedb_r-* --repo "$GITHUB_REPOSITORY" --clobber

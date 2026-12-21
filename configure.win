@@ -1,6 +1,13 @@
 #!/bin/sh
 # Pre-flight check for Windows (Rtools MSYS2 shell)
 
+# ── 0. Prebuilt library (skips the long Rust compile) ────────────────────────
+if sh tools/fetch-prebuilt.sh "src/rust/target/x86_64-pc-windows-gnu/release" x86_64-pc-windows-gnu; then
+  exit 0
+fi
+echo "* Building from source (this compiles LanceDB's Rust dependencies and"
+echo "  can take 10-30 minutes the first time)"
+
 MISSING=0
 
 # ── 1. Rust / cargo ──────────────────────────────────────────────────────────

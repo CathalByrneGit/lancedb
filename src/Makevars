@@ -2,6 +2,12 @@ LIBDIR = rust/target/release
 STATLIB = $(LIBDIR)/liblancedb_r.a
 PKG_LIBS = -L$(LIBDIR) -llancedb_r -lpthread -ldl -lm
 
+# macOS needs system frameworks that Rust's std and TLS/networking crates use.
+ifeq ($(shell uname -s),Darwin)
+  PKG_LIBS += -framework Security -framework CoreFoundation \
+              -framework SystemConfiguration -liconv
+endif
+
 # R can strip or reset PATH when spawning build subprocesses, so bare `cargo`
 # may not be found.  We fix this by prepending the standard rustup binary
 # directory to PATH in the recipe itself.  This works whether cargo is already

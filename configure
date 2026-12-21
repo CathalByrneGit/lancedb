@@ -3,6 +3,13 @@
 # attempting to compile the package.  Produces friendly error messages
 # instead of cryptic make/cargo failures.
 
+# ── 0. Prebuilt library (skips the long Rust compile) ────────────────────────
+if sh tools/fetch-prebuilt.sh "src/rust/target/release" ; then
+  exit 0
+fi
+echo "* Building from source (this compiles LanceDB's Rust dependencies and"
+echo "  can take 10-30 minutes the first time)"
+
 MISSING=0
 
 # ── 1. Rust / cargo ──────────────────────────────────────────────────────────
