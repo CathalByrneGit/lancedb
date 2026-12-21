@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+<meta name="generator" content="litedown 1.1.1">
+<title>Create an Index on a Table</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/css/default.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/css/article.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/css/copy-button.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/css/heading-anchor.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/css/pages.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/css/site.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/css/prism-xcode.min.css">
+<meta name="function-index" content="../function-index.json">
+</head>
+<body>
+<nav class="site-nav"><p><a href="../index.html" class="brand">lancedb</a> <small class="version">v0.1.0</small>
+<a href="../articles.html">Articles</a>
+<a href="../manual.html">Manual</a>
+<span class="site-tools">
+<a href="https://github.com/CathalByrneGit/lancedb/" title="GitHub repository"><svg width="24" height="24" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0a8 8 0 0 0-2.5 15.6v-2c-1.7.4-2.1-.6-2.1-.6-.3-.6-.7-.8-.7-.8-.5-.4 0-.4 0-.4.6 0 .9.6.9.6.5.8 1.3.6 1.9.4.1-.4.3-.7.4-.8C4.5 11.8 3 11.3 3 8.8c0-.7.3-1.3.7-1.8-.1-.4-.3-2 .1-3 0 0 .6-.2 1.8.7a6 6 0 0 1 4.8 0c1.2-1 1.8-.7 1.8-.7.4 1.2.2 2.6.1 3 .4.5.7 1.1.7 1.8 0 2.5-1.5 3-2.9 3.2.3.2.5.7.5 1.3v2.3A8 8 0 0 0 8 0"/></svg></a>
+</span></p></nav>
+<header class="frontmatter">
+<div class="title"><h1>Create an Index on a Table</h1></div>
+
+
+
+</header>
+<main>
+<article class="">
+<nav id="TOC" class="side side-left">
+<ul>
+<li><a href="#sec:description">Description</a></li>
+<li><a href="#sec:usage">Usage</a></li>
+<li><a href="#sec:arguments">Arguments</a></li>
+<li><a href="#sec:value">Value</a></li>
+<li><a href="#sec:examples">Examples</a></li>
+</ul>
+</nav>
+<h2 id="sec:description" class="unnumbered">Description</h2>
+<p>Creates a scalar, vector, or full-text search index on the specified
+column(s). Additional parameters can be passed via <code>...</code> for fine-tuning.
+</p>
+<h2 id="sec:usage" class="unnumbered">Usage</h2>
+<pre><code class="language-r">lancedb_create_index(
+  table,
+  columns,
+  index_type = "auto",
+  replace = TRUE,
+  metric = "l2",
+  ...
+)</code></pre>
+<h2 id="sec:arguments" class="unnumbered">Arguments</h2>
+<table class="desc-table" role = "presentation">
+<tr><td><code>table</code></td>
+<td>
+<p>A <code>lancedb_table</code> object.</p>
+</td></tr>
+<tr><td><code>columns</code></td>
+<td>
+<p>Character vector of column name(s) to index.</p>
+</td></tr>
+<tr><td><code>index_type</code></td>
+<td>
+<p>Index type. One of:
+</p>
+<ul>
+<li> <p><code>"auto"</code> (default): automatically select the best index type
+</p>
+</li>
+<li><p> Scalar: <code>"btree"</code>, <code>"bitmap"</code>, <code>"label_list"</code>
+</p>
+</li>
+<li><p> Full-text: <code>"fts"</code>
+</p>
+</li>
+<li><p> Vector: <code>"ivf_pq"</code>, <code>"ivf_flat"</code>, <code>"ivf_hnsw_pq"</code>, <code>"ivf_hnsw_sq"</code>
+</p>
+</li></ul>
+</td></tr>
+<tr><td><code>replace</code></td>
+<td>
+<p>Logical. Replace existing index on the same column(s).
+Default <code>TRUE</code>.</p>
+</td></tr>
+<tr><td><code>metric</code></td>
+<td>
+<p>Distance metric for vector indices. One of <code>"l2"</code> (default),
+<code>"cosine"</code>, <code>"dot"</code>. Ignored for non-vector index types.</p>
+</td></tr>
+<tr><td><code>...</code></td>
+<td>
+<p>Additional index-specific configuration parameters:
+</p>
+<p><strong>Vector indices</strong> (ivf_pq, ivf_flat, ivf_hnsw_pq, ivf_hnsw_sq):
+</p>
+<dl>
+<dt><code>num_partitions</code></dt><dd><p>Number of IVF partitions (default: auto).</p>
+</dd>
+<dt><code>num_sub_vectors</code></dt><dd><p>Number of PQ sub-vectors (ivf_pq, ivf_hnsw_pq).</p>
+</dd>
+<dt><code>num_bits</code></dt><dd><p>Number of PQ bits (ivf_pq, ivf_hnsw_pq).</p>
+</dd>
+<dt><code>sample_rate</code></dt><dd><p>IVF training sample rate (default: 256).</p>
+</dd>
+<dt><code>max_iterations</code></dt><dd><p>IVF training max iterations (default: 50).</p>
+</dd>
+<dt><code>m</code></dt><dd><p>HNSW num edges per node (ivf_hnsw_pq, ivf_hnsw_sq; default: 20).</p>
+</dd>
+<dt><code>ef_construction</code></dt><dd><p>HNSW construction search depth (default: 300).</p>
+</dd>
+</dl>
+<p><strong>Full-text search</strong> (fts):
+</p>
+<dl>
+<dt><code>with_position</code></dt><dd><p>Logical. Enable phrase queries (default: FALSE).</p>
+</dd>
+<dt><code>base_tokenizer</code></dt><dd><p>Tokenizer type: <code>"simple"</code> (default) or <code>"ngram"</code>.</p>
+</dd>
+<dt><code>language</code></dt><dd><p>Language for stemming/stop words, e.g. <code>"English"</code>.</p>
+</dd>
+<dt><code>stem</code></dt><dd><p>Logical. Enable stemming (default: FALSE).</p>
+</dd>
+<dt><code>remove_stop_words</code></dt><dd><p>Logical. Remove stop words (default: FALSE).</p>
+</dd>
+<dt><code>ascii_folding</code></dt><dd><p>Logical. Normalize accents (default: FALSE).</p>
+</dd>
+<dt><code>max_token_length</code></dt><dd><p>Integer. Max token length filter.</p>
+</dd>
+<dt><code>lower_case</code></dt><dd><p>Logical. Lowercase tokens (default: TRUE).</p>
+</dd>
+</dl>
+</td></tr>
+</table>
+<h2 id="sec:value" class="unnumbered">Value</h2>
+<p>The table (invisibly).
+</p>
+<h2 id="sec:examples" class="unnumbered">Examples</h2>
+<pre><code class="language-r fade"># Scalar index for fast filtering
+lancedb_create_index(tbl, &quot;category&quot;, index_type = &quot;btree&quot;)
+
+# Vector index with custom parameters
+lancedb_create_index(tbl, &quot;embedding&quot;, index_type = &quot;ivf_pq&quot;,
+                     metric = &quot;cosine&quot;, num_partitions = 256,
+                     num_sub_vectors = 16)
+
+# HNSW vector index
+lancedb_create_index(tbl, &quot;embedding&quot;, index_type = &quot;ivf_hnsw_sq&quot;,
+                     metric = &quot;cosine&quot;, m = 20, ef_construction = 150)
+
+# Full-text search with stemming and phrase support
+lancedb_create_index(tbl, &quot;text&quot;, index_type = &quot;fts&quot;,
+                     with_position = TRUE, language = &quot;English&quot;,
+                     stem = TRUE, remove_stop_words = TRUE)
+
+# FTS with n-gram tokenizer for substring matching
+lancedb_create_index(tbl, &quot;text&quot;, index_type = &quot;fts&quot;,
+                     base_tokenizer = &quot;ngram&quot;)
+</code></pre>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/css/manual.min.css">
+
+</article>
+</main>
+<footer><div class="flex-col">
+<p>Developed by LanceDB Contributors</p>
+<p>Site built with <a href="https://github.com/yihui/litedown">litedown</a> v1.1.1</p>
+</div></footer>
+<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/js/sidenotes.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/js/toc-highlight.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/js/copy-button.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/js/heading-anchor.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/js/pages.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/js/nav-highlight.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/js/prism-lite.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/js/link-functions.min.js" defer></script>
+</body>
+</html>

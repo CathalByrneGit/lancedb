@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+<meta name="generator" content="litedown 1.1.1">
+<title>R Client for LanceDB Embedded Vector Database</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/css/default.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/css/article.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/css/copy-button.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/css/heading-anchor.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/css/pages.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/css/site.min.css">
+<meta name="function-index" content="../function-index.json">
+</head>
+<body>
+<nav class="site-nav"><p><a href="../index.html" class="brand">lancedb</a> <small class="version">v0.1.0</small>
+<a href="../articles.html">Articles</a>
+<a href="../manual.html">Manual</a>
+<span class="site-tools">
+<a href="https://github.com/CathalByrneGit/lancedb/" title="GitHub repository"><svg width="24" height="24" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0a8 8 0 0 0-2.5 15.6v-2c-1.7.4-2.1-.6-2.1-.6-.3-.6-.7-.8-.7-.8-.5-.4 0-.4 0-.4.6 0 .9.6.9.6.5.8 1.3.6 1.9.4.1-.4.3-.7.4-.8C4.5 11.8 3 11.3 3 8.8c0-.7.3-1.3.7-1.8-.1-.4-.3-2 .1-3 0 0 .6-.2 1.8.7a6 6 0 0 1 4.8 0c1.2-1 1.8-.7 1.8-.7.4 1.2.2 2.6.1 3 .4.5.7 1.1.7 1.8 0 2.5-1.5 3-2.9 3.2.3.2.5.7.5 1.3v2.3A8 8 0 0 0 8 0"/></svg></a>
+</span></p></nav>
+<header class="frontmatter">
+<div class="title"><h1>R Client for LanceDB Embedded Vector Database</h1></div>
+
+
+
+</header>
+<main>
+<article class="">
+<nav id="TOC" class="side side-left">
+<ul>
+<li><a href="#sec:description">Description</a></li>
+<li><a href="#sec:main-functions">Main functions</a></li>
+<li><a href="#sec:dplyr-verbs">dplyr verbs</a></li>
+<li><a href="#sec:author-s">Author(s)</a></li>
+</ul>
+</nav>
+<h2 id="sec:description" class="unnumbered">Description</h2>
+<p>Provides an R interface to LanceDB, an embedded vector database for AI
+applications. Uses Rust bindings via extendr for high performance. Supports
+lazy query building with dplyr-compatible verbs (<code>filter</code>, <code>select</code>,
+<code>slice_head</code>, <code>arrange</code>, <code>collect</code>) for both vector similarity
+search and table scans. Queries are built lazily and executed only when
+collected, following the same pattern as dbplyr.
+</p>
+<h2 id="sec:main-functions" class="unnumbered">Main functions</h2>
+<dl>
+<dt><code><a href="lancedb-connect.html">lancedb_connect</a></code></dt><dd><p>Connect to a database</p>
+</dd>
+<dt><code><a href="lancedb-create-table.html">lancedb_create_table</a></code></dt><dd><p>Create a new table</p>
+</dd>
+<dt><code><a href="lancedb-open-table.html">lancedb_open_table</a></code></dt><dd><p>Open an existing table</p>
+</dd>
+<dt><code><a href="lancedb-search.html">lancedb_search</a></code></dt><dd><p>Start a vector similarity search (lazy)</p>
+</dd>
+<dt><code><a href="lancedb-scan.html">lancedb_scan</a></code></dt><dd><p>Start a full table scan (lazy)</p>
+</dd>
+<dt><code><a href="show-query-lancedb-lazy.html">show_query</a></code></dt><dd><p>Display the query plan</p>
+</dd>
+</dl>
+<h2 id="sec:dplyr-verbs" class="unnumbered">dplyr verbs</h2>
+<p>The following dplyr generics have S3 methods for <code>lancedb_lazy</code> objects:
+</p>
+<dl>
+<dt><code><a href="https://rdrr.io/cran/dplyr/man/filter.html">filter</a></code></dt><dd><p>Add WHERE filter predicates</p>
+</dd>
+<dt><code><a href="https://rdrr.io/cran/dplyr/man/select.html">select</a></code></dt><dd><p>Choose columns to return</p>
+</dd>
+<dt><code><a href="https://rdrr.io/cran/dplyr/man/slice_head.html">slice_head</a></code></dt><dd><p>Limit number of rows</p>
+</dd>
+<dt><code><a href="https://rdrr.io/cran/dplyr/man/arrange.html">arrange</a></code></dt><dd><p>Order results (backend-dependent)</p>
+</dd>
+<dt><code><a href="https://rdrr.io/cran/dplyr/man/collect.html">collect</a></code></dt><dd><p>Execute and return results</p>
+</dd>
+<dt><code><a href="https://rdrr.io/cran/dplyr/man/pull.html">pull</a></code></dt><dd><p>Execute and extract one column</p>
+</dd>
+</dl>
+<h2 id="sec:author-s" class="unnumbered">Author(s)</h2>
+<p>LanceDB Contributors
+</p>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/css/manual.min.css">
+
+</article>
+</main>
+<footer><div class="flex-col">
+<p>Developed by LanceDB Contributors</p>
+<p>Site built with <a href="https://github.com/yihui/litedown">litedown</a> v1.1.1</p>
+</div></footer>
+<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/js/sidenotes.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/js/toc-highlight.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/js/copy-button.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/js/heading-anchor.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/js/pages.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/js/nav-highlight.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/js/link-functions.min.js" defer></script>
+</body>
+</html>

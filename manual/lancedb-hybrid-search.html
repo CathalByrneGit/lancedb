@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+<meta name="generator" content="litedown 1.1.1">
+<title>Create a Hybrid Search Query</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/css/default.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/css/article.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/css/copy-button.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/css/heading-anchor.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/css/pages.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/css/site.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/css/prism-xcode.min.css">
+<meta name="function-index" content="../function-index.json">
+</head>
+<body>
+<nav class="site-nav"><p><a href="../index.html" class="brand">lancedb</a> <small class="version">v0.1.0</small>
+<a href="../articles.html">Articles</a>
+<a href="../manual.html">Manual</a>
+<span class="site-tools">
+<a href="https://github.com/CathalByrneGit/lancedb/" title="GitHub repository"><svg width="24" height="24" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0a8 8 0 0 0-2.5 15.6v-2c-1.7.4-2.1-.6-2.1-.6-.3-.6-.7-.8-.7-.8-.5-.4 0-.4 0-.4.6 0 .9.6.9.6.5.8 1.3.6 1.9.4.1-.4.3-.7.4-.8C4.5 11.8 3 11.3 3 8.8c0-.7.3-1.3.7-1.8-.1-.4-.3-2 .1-3 0 0 .6-.2 1.8.7a6 6 0 0 1 4.8 0c1.2-1 1.8-.7 1.8-.7.4 1.2.2 2.6.1 3 .4.5.7 1.1.7 1.8 0 2.5-1.5 3-2.9 3.2.3.2.5.7.5 1.3v2.3A8 8 0 0 0 8 0"/></svg></a>
+</span></p></nav>
+<header class="frontmatter">
+<div class="title"><h1>Create a Hybrid Search Query</h1></div>
+
+
+
+</header>
+<main>
+<article class="">
+<nav id="TOC" class="side side-left">
+<ul>
+<li><a href="#sec:description">Description</a></li>
+<li><a href="#sec:usage">Usage</a></li>
+<li><a href="#sec:arguments">Arguments</a></li>
+<li><a href="#sec:value">Value</a></li>
+<li><a href="#sec:see-also">See Also</a></li>
+<li><a href="#sec:examples">Examples</a></li>
+</ul>
+</nav>
+<h2 id="sec:description" class="unnumbered">Description</h2>
+<p>Begins a lazy hybrid search that combines vector similarity and full-text
+search (BM25) on a LanceDB table. Results are merged using the specified
+normalization method (reciprocal rank fusion by default). Requires both a
+vector index and an FTS index on the table.
+</p>
+<h2 id="sec:usage" class="unnumbered">Usage</h2>
+<pre><code class="language-r">lancedb_hybrid_search(
+  table,
+  query_vector,
+  query_text,
+  fts_columns = NULL,
+  nprobes = NULL,
+  refine_factor = NULL,
+  ef = NULL,
+  column = NULL,
+  distance_type = NULL,
+  norm = "rank",
+  rrf_k = NULL,
+  minimum_nprobes = NULL,
+  maximum_nprobes = NULL,
+  search_effort = NULL,
+  approx_mode = NULL
+)</code></pre>
+<h2 id="sec:arguments" class="unnumbered">Arguments</h2>
+<table class="desc-table" role = "presentation">
+<tr><td><code>table</code></td>
+<td>
+<p>A <code>lancedb_table</code> object.</p>
+</td></tr>
+<tr><td><code>query_vector</code></td>
+<td>
+<p>A numeric vector to use as the vector search component.</p>
+</td></tr>
+<tr><td><code>query_text</code></td>
+<td>
+<p>Character string. The full-text search query.</p>
+</td></tr>
+<tr><td><code>fts_columns</code></td>
+<td>
+<p>Character vector. Optional FTS column names to search.
+If <code>NULL</code>, all FTS-indexed columns are searched.</p>
+</td></tr>
+<tr><td><code>nprobes</code></td>
+<td>
+<p>Integer. Number of IVF partitions for vector search.</p>
+</td></tr>
+<tr><td><code>refine_factor</code></td>
+<td>
+<p>Integer. PQ refinement multiplier.</p>
+</td></tr>
+<tr><td><code>ef</code></td>
+<td>
+<p>Integer. HNSW search candidates.</p>
+</td></tr>
+<tr><td><code>column</code></td>
+<td>
+<p>Character. Name of the vector column. Default <code>NULL</code>.</p>
+</td></tr>
+<tr><td><code>distance_type</code></td>
+<td>
+<p>Character. Override distance metric (<code>"l2"</code>, <code>"cosine"</code>,
+<code>"dot"</code>). Default <code>NULL</code>.</p>
+</td></tr>
+<tr><td><code>norm</code></td>
+<td>
+<p>Character. Score normalization method for merging: <code>"rank"</code>
+(reciprocal rank fusion, default) or <code>"score"</code> (score-based).</p>
+</td></tr>
+<tr><td><code>rrf_k</code></td>
+<td>
+<p>Numeric. Constant <code>k</code> of the reciprocal-rank-fusion reranker
+used to merge vector and full-text results. Default <code>NULL</code> (LanceDB's 60).</p>
+</td></tr>
+<tr><td><code>minimum_nprobes</code>, <code>maximum_nprobes</code>, <code>search_effort</code>, <code>approx_mode</code></td>
+<td>
+<p>See
+<code><a href="lancedb-search.html">lancedb_search()</a></code>.</p>
+</td></tr>
+</table>
+<h2 id="sec:value" class="unnumbered">Value</h2>
+<p>A <code>lancedb_lazy</code> object in <code>"hybrid"</code> mode.
+</p>
+<h2 id="sec:see-also" class="unnumbered">See Also</h2>
+<p><code><a href="lancedb-search.html">lancedb_search()</a></code>, <code><a href="lancedb-fts-search.html">lancedb_fts_search()</a></code>
+</p>
+<h2 id="sec:examples" class="unnumbered">Examples</h2>
+<pre><code class="language-r fade">library(dplyr)
+
+# Hybrid search combining vector and text
+results &lt;- lancedb_hybrid_search(tbl, runif(128), &quot;machine learning&quot;) %&gt;%
+  select(title, content) %&gt;%
+  slice_head(n = 10) %&gt;%
+  collect()
+
+# With score-based normalization
+results &lt;- lancedb_hybrid_search(tbl, runif(128), &quot;neural networks&quot;,
+                                  norm = &quot;score&quot;,
+                                  column = &quot;embedding&quot;,
+                                  distance_type = &quot;cosine&quot;) %&gt;%
+  collect()
+</code></pre>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/css/manual.min.css">
+
+</article>
+</main>
+<footer><div class="flex-col">
+<p>Developed by LanceDB Contributors</p>
+<p>Site built with <a href="https://github.com/yihui/litedown">litedown</a> v1.1.1</p>
+</div></footer>
+<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/js/sidenotes.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/js/toc-highlight.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/js/copy-button.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/js/heading-anchor.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/js/pages.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/js/nav-highlight.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/js/prism-lite.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@xiee/utils@1.18.1/js/link-functions.min.js" defer></script>
+</body>
+</html>
