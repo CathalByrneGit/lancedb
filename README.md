@@ -11,7 +11,7 @@ Requires Rust toolchain (cargo >= 1.70).
 ```r
 # Install from source (development)
 # install.packages("remotes")
-remotes::install_github("lancedb/lancedb", subdir = "r")
+remotes::install_github("CathalByrneGit/lancedb")
 ```
 
 ## Quick Start
@@ -78,7 +78,7 @@ results <- lancedb_search(tbl, query_vec) %>%
 |---|---|
 | `lancedb_count_rows(table, filter)` | Count rows (optionally with a filter) |
 | `lancedb_schema(table)` | Get table schema as a data.frame (name, type, nullable) |
-| `lancedb_version(table)` | Get current table version number |
+| `lancedb_table_version(table)` | Get current table version number |
 | `lancedb_head(table, n)` | Preview first n rows as a data.frame |
 | `lancedb_to_arrow(table)` | Read entire table as an Arrow Table |
 
@@ -369,7 +369,7 @@ lancedb_drop_columns(tbl, c("temp_col", "debug_info"))
 
 ```r
 # Check current version
-lancedb_version(tbl)
+lancedb_table_version(tbl)
 
 # List version history
 lancedb_list_versions(tbl)

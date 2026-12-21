@@ -24,6 +24,7 @@ export(lancedb_drop_table)
 # Table operations
 export(lancedb_count_rows)
 export(lancedb_schema)
+export(lancedb_table_version)
 export(lancedb_version)
 export(lancedb_head)
 export(lancedb_to_arrow)

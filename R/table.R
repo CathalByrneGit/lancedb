@@ -140,14 +140,26 @@ lancedb_schema <- function(table) {
 
 #' Get Current Table Version
 #'
+#' Returns the table's current version number. LanceDB creates a new version
+#' on every write, so this is the handle for time travel with
+#' [lancedb_checkout()] and [lancedb_list_versions()]. It is unrelated to the
+#' version of this package or of the LanceDB engine.
+#'
 #' @param table A `lancedb_table` object.
 #'
 #' @return An integer version number.
 #'
 #' @export
-lancedb_version <- function(table) {
+lancedb_table_version <- function(table) {
   stopifnot(inherits(table, "lancedb_table"))
   rust_table_version(table$ptr)
+}
+
+#' @rdname lancedb_table_version
+#' @export
+lancedb_version <- function(table) {
+  .Deprecated("lancedb_table_version")
+  lancedb_table_version(table)
 }
 
 #' Preview First N Rows

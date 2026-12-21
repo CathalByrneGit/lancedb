@@ -79,11 +79,11 @@ test_that("lancedb_schema returns field info as data.frame", {
   expect_true("score" %in% schema$name)
 })
 
-test_that("lancedb_version returns an integer", {
+test_that("lancedb_table_version returns an integer", {
   skip_if_no_backend()
   env <- make_test_table("version")
 
-  ver <- lancedb_version(env$tbl)
+  ver <- lancedb_table_version(env$tbl)
   expect_true(is.numeric(ver))
   expect_true(ver >= 1)
 })
@@ -267,7 +267,7 @@ test_that("lancedb_checkout and lancedb_checkout_latest work", {
   skip_if_no_backend()
   env <- make_test_table("checkout")
 
-  v1 <- lancedb_version(env$tbl)
+  v1 <- lancedb_table_version(env$tbl)
 
   # Add data to create a new version
   lancedb_add(env$tbl, data.frame(
@@ -275,7 +275,7 @@ test_that("lancedb_checkout and lancedb_checkout_latest work", {
     stringsAsFactors = FALSE
   ))
 
-  v2 <- lancedb_version(env$tbl)
+  v2 <- lancedb_table_version(env$tbl)
   expect_true(v2 > v1)
 
   # Checkout v1 (fewer rows)
@@ -291,7 +291,7 @@ test_that("lancedb_restore creates a new version from checkout", {
   skip_if_no_backend()
   env <- make_test_table("restore")
 
-  v1 <- lancedb_version(env$tbl)
+  v1 <- lancedb_table_version(env$tbl)
 
   # Add data
   lancedb_add(env$tbl, data.frame(
@@ -305,7 +305,7 @@ test_that("lancedb_restore creates a new version from checkout", {
 
   # After restore, we have a new version with original data
   expect_equal(lancedb_count_rows(env$tbl), 20)
-  v3 <- lancedb_version(env$tbl)
+  v3 <- lancedb_table_version(env$tbl)
   expect_true(v3 > v1)
 })
 
@@ -336,4 +336,11 @@ test_that("lancedb_cleanup_old_versions runs without error", {
   # With default older_than_days = 7, nothing will be pruned (too recent)
   # but the function should not error
   expect_no_error(lancedb_cleanup_old_versions(env$tbl))
+})
+
+test_that("lancedb_version is a deprecated alias", {
+  skip_if_no_backend()
+  env <- make_test_table("ver_alias")
+  expect_warning(v <- lancedb_version(env$tbl), "deprecated")
+  expect_equal(v, lancedb_table_version(env$tbl))
 })
