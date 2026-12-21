@@ -1,14 +1,18 @@
 ---
 title: "Versioning and time travel"
-output: rmarkdown::html_vignette
+output:
+  litedown::html_format:
+    meta:
+      css: ["@default"]
 vignette: >
   %\VignetteIndexEntry{Versioning and time travel}
-  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEngine{litedown::vignette}
   %\VignetteEncoding{UTF-8}
 ---
 
-```{r setup, include = FALSE}
-knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
+```{r}
+#| include = FALSE
+litedown::reactor(eval = FALSE, comment = "#>")
 ```
 
 Every write creates a new table version. You can inspect history, check out an older version, or restore it as the new current version.

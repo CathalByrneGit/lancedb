@@ -1,14 +1,18 @@
 ---
 title: "Indexing"
-output: rmarkdown::html_vignette
+output:
+  litedown::html_format:
+    meta:
+      css: ["@default"]
 vignette: >
   %\VignetteIndexEntry{Indexing}
-  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEngine{litedown::vignette}
   %\VignetteEncoding{UTF-8}
 ---
 
-```{r setup, include = FALSE}
-knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
+```{r}
+#| include = FALSE
+litedown::reactor(eval = FALSE, comment = "#>")
 ```
 
 Indexes make filtering, vector search and full-text search fast. Scalar, vector and full-text indexes are created with `lancedb_create_index()`.

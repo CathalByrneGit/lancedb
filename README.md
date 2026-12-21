@@ -54,7 +54,7 @@ lancedb_search(tbl, c(0.1, 0.2, 0.3, 0.4)) %>%
 | [Indexing](https://cathalbyrnegit.github.io/lancedb/articles/indexing.html) | Scalar, vector and FTS indexes |
 | [Managing data](https://cathalbyrnegit.github.io/lancedb/articles/managing-data.html) | Update, upsert, schema evolution, compaction |
 | [Time travel](https://cathalbyrnegit.github.io/lancedb/articles/time-travel.html) | Versions, checkout, restore |
-| [Function reference](https://cathalbyrnegit.github.io/lancedb/reference/) | Every exported function |
+| [Function reference](https://cathalbyrnegit.github.io/lancedb/manual.html) | Every exported function |
 
 ## License
 

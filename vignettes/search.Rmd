@@ -1,14 +1,18 @@
 ---
 title: "Vector, full-text and hybrid search"
-output: rmarkdown::html_vignette
+output:
+  litedown::html_format:
+    meta:
+      css: ["@default"]
 vignette: >
   %\VignetteIndexEntry{Vector, full-text and hybrid search}
-  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEngine{litedown::vignette}
   %\VignetteEncoding{UTF-8}
 ---
 
-```{r setup, include = FALSE}
-knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
+```{r}
+#| include = FALSE
+litedown::reactor(eval = FALSE, comment = "#>")
 ```
 
 LanceDB supports nearest-neighbour search over vector columns, BM25 full-text search, and hybrid search that merges both. The examples assume a table `tbl` with a vector column and a text column.

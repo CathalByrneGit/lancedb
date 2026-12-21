@@ -20,3 +20,7 @@ src/*.dylib
 # OS
 .DS_Store
 Thumbs.db
+
+# litedown site: only the config is source; the rest is build output
+site/*
+!site/_litedown.yml

@@ -1,14 +1,18 @@
 ---
 title: "Updating data and evolving the schema"
-output: rmarkdown::html_vignette
+output:
+  litedown::html_format:
+    meta:
+      css: ["@default"]
 vignette: >
   %\VignetteIndexEntry{Updating data and evolving the schema}
-  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEngine{litedown::vignette}
   %\VignetteEncoding{UTF-8}
 ---
 
-```{r setup, include = FALSE}
-knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
+```{r}
+#| include = FALSE
+litedown::reactor(eval = FALSE, comment = "#>")
 ```
 
 Update rows, upsert with merge-insert, change the schema, and keep the table compact.

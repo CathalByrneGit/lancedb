@@ -9,6 +9,7 @@ export(lancedb_fts_search)
 export(lancedb_hybrid_search)
 export(lancedb_scan)
 export(show_query)
+S3method(show_query, lancedb_lazy)
 
 # Query modifiers
 export(lancedb_offset)
@@ -71,7 +72,7 @@ S3method(print, lancedb_lazy)
 importFrom(utils, head)
 importFrom(rlang, enquos, exprs, eval_tidy, caller_env, abort, inform, warn)
 importFrom(rlang, quo_get_expr, is_string, is_bare_numeric)
-importFrom(dplyr, filter, select, slice_head, arrange, collect, pull)
+importFrom(dplyr, filter, select, slice_head, arrange, collect, pull, show_query)
 
 # Rust bindings
 useDynLib(lancedb, .registration = TRUE)

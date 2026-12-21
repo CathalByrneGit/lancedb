@@ -214,3 +214,15 @@ test_that("chaining multiple operations works correctly", {
   expect_equal(lazy$mode, "search")
   expect_length(lazy$qvec, 4)
 })
+
+test_that("dplyr::show_query dispatches to the lancedb_lazy method", {
+  mock_table <- structure(
+    list(ptr = NULL, name = "t", connection = NULL),
+    class = "lancedb_table"
+  )
+  lazy <- lancedb_scan(mock_table)
+  out <- capture.output(dplyr::show_query(lazy))
+  expect_true(any(grepl("LanceDB Query Plan", out)))
+  out2 <- capture.output(show_query(lazy))
+  expect_equal(out, out2)
+})

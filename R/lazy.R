@@ -510,9 +510,11 @@ Call collect() to execute this query.\n")
 #' Show the Query Plan
 #'
 #' Displays a human-readable representation of the lazy query plan, similar
-#' to dbplyr's `show_query()`.
+#' to dbplyr's `show_query()`. This is an S3 method for [dplyr::show_query()],
+#' so it works whether or not dplyr is attached.
 #'
 #' @param x A `lancedb_lazy` object.
+#' @param ... Ignored.
 #'
 #' @return The query object (invisibly).
 #'
@@ -525,7 +527,8 @@ Call collect() to execute this query.\n")
 #' }
 #'
 #' @export
-show_query <- function(x) {
+#' @method show_query lancedb_lazy
+show_query.lancedb_lazy <- function(x, ...) {
   stopifnot(inherits(x, "lancedb_lazy"))
 
   cat("== LanceDB Query Plan ==\n")

@@ -1,11 +1,14 @@
 \name{show_query}
 \alias{show_query}
+\alias{show_query.lancedb_lazy}
 \title{Show the Query Plan}
 \usage{
-show_query(x)
+\method{show_query}{lancedb_lazy}(x, ...)
 }
 \arguments{
 \item{x}{A \code{lancedb_lazy} object.}
+
+\item{...}{Ignored.}
 }
 \value{
 The query object (invisibly).

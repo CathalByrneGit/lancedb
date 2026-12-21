@@ -1,14 +1,18 @@
 ---
 title: "Querying with dplyr verbs"
-output: rmarkdown::html_vignette
+output:
+  litedown::html_format:
+    meta:
+      css: ["@default"]
 vignette: >
   %\VignetteIndexEntry{Querying with dplyr verbs}
-  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEngine{litedown::vignette}
   %\VignetteEncoding{UTF-8}
 ---
 
-```{r setup, include = FALSE}
-knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
+```{r}
+#| include = FALSE
+litedown::reactor(eval = FALSE, comment = "#>")
 ```
 
 Queries are lazy: verbs append to a plan, and nothing runs until `collect()`. This page covers filtering, projection, modifiers and result formats. The examples assume a table `tbl`, as created in the getting-started article.
