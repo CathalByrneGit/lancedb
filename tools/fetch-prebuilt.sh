@@ -14,6 +14,10 @@
 DEST="$1"
 TRIPLE="$2"
 
+# The marker tells Makevars to link the downloaded library instead of running
+# cargo. Reset it so a failed or skipped download falls back to a source build.
+rm -f "$DEST/.prebuilt"
+
 if [ "${LANCEDB_BUILD_FROM_SOURCE:-}" = "true" ]; then
   echo "* LANCEDB_BUILD_FROM_SOURCE=true: skipping prebuilt download"
   exit 1
@@ -76,5 +80,6 @@ if ! gzip -dc "$TMP/$NAME" > "$DEST/liblancedb_r.a" 2>/dev/null; then
   echo "* Failed to unpack prebuilt library"
   exit 1
 fi
+: > "$DEST/.prebuilt"
 echo "* Using prebuilt library for ${TRIPLE}"
 exit 0

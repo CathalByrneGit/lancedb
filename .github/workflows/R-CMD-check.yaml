@@ -10,10 +10,16 @@ on:
 permissions:
   contents: read
 
+# A new push makes the previous run of the same branch or PR obsolete.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   R-CMD-check:
     runs-on: ${{ matrix.config.os }}
-    timeout-minutes: 90
+    # Allows for a cold Windows build; cached runs are much shorter.
+    timeout-minutes: 150
     name: ${{ matrix.config.os }} (R ${{ matrix.config.r }})
 
     strategy:
@@ -29,6 +35,9 @@ jobs:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
       NOT_CRAN: true
+      # CI only checks correctness, so skip link-time optimisation.
+      CARGO_PROFILE_RELEASE_LTO: "false"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
 
     steps:
       - uses: actions/checkout@v4
@@ -40,10 +49,24 @@ jobs:
           # against the MinGW (GNU) target.
           targets: ${{ runner.os == 'Windows' && 'x86_64-pc-windows-gnu' || '' }}
 
+      # R builds the package from temporary copies (once for vignettes, once for
+      # the check). A shared target directory outside the package means LanceDB
+      # is compiled once, and gives the cache something to save.
+      - name: Share one Cargo target directory
+        shell: bash
+        run: |
+          dir="$(dirname "$GITHUB_WORKSPACE")/cargo-target"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            dir="$(cygpath -m "$(dirname "$(cygpath -u "$GITHUB_WORKSPACE")")")/cargo-target"
+          fi
+          echo "CARGO_TARGET_DIR=$dir" >> "$GITHUB_ENV"
+
       - name: Cache Rust dependencies
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: src/rust
+          # relative to src/rust: the sibling of the checkout set above
+          workspaces: src/rust -> ../../../cargo-target
+          cache-on-failure: true
 
       - name: Install protoc (required by lance's build scripts)
         uses: arduino/setup-protoc@v3

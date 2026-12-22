@@ -1,7 +1,12 @@
 TARGET = $(subst 64,x86_64,$(subst 32,i686,$(WIN)))-pc-windows-gnu
-LIBDIR = rust/target/$(TARGET)/release
+# See src/Makevars.
+PREBUILT = $(wildcard rust/target/$(TARGET)/release/.prebuilt)
+TARGET_ROOT = $(if $(PREBUILT),rust/target,$(or $(CARGO_TARGET_DIR),rust/target))
+LIBDIR = $(TARGET_ROOT)/$(TARGET)/release
 STATLIB = $(LIBDIR)/liblancedb_r.a
 PKG_LIBS = -L$(LIBDIR) -llancedb_r -lws2_32 -ladvapi32 -luserenv -lbcrypt -lntdll -lcrypt32
+
+.PHONY: all C_clean clean $(STATLIB)
 
 all: C_clean
 
@@ -9,11 +14,13 @@ $(SHLIB): $(STATLIB)
 
 $(STATLIB):
 	mkdir -p $(LIBDIR)/libgcc_mock
-	export PATH="$(HOME)/.cargo/bin:$$PATH" && \
-	  cd rust && cargo build --release --lib --target=$(TARGET)
+	if [ -z "$(PREBUILT)" ]; then \
+	  export PATH="$(HOME)/.cargo/bin:$$PATH" && \
+	  cd rust && cargo build --release --lib --target=$(TARGET); \
+	fi
 
 C_clean:
-	rm -Rf $(SHLIB) $(STATLIB) $(OBJECTS)
+	rm -Rf $(SHLIB) $(OBJECTS)
 
 clean:
 	rm -Rf $(SHLIB) $(STATLIB) $(OBJECTS) rust/target

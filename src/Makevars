@@ -1,4 +1,9 @@
-LIBDIR = rust/target/release
+# A downloaded prebuilt library (marked by .prebuilt) always lives in
+# rust/target. Otherwise CARGO_TARGET_DIR is honoured, so that repeated builds
+# from temporary copies of the package can share compiled dependencies.
+PREBUILT = $(wildcard rust/target/release/.prebuilt)
+TARGET_ROOT = $(if $(PREBUILT),rust/target,$(or $(CARGO_TARGET_DIR),rust/target))
+LIBDIR = $(TARGET_ROOT)/release
 STATLIB = $(LIBDIR)/liblancedb_r.a
 PKG_LIBS = -L$(LIBDIR) -llancedb_r -lpthread -ldl -lm
 
@@ -13,16 +18,22 @@ endif
 # directory to PATH in the recipe itself.  This works whether cargo is already
 # on PATH or only installed under ~/.cargo/bin (the rustup default).
 
+.PHONY: all C_clean clean $(STATLIB)
+
 all: C_clean
 
 $(SHLIB): $(STATLIB)
 
+# Phony so cargo can check for source changes (a no-op when up to date).
 $(STATLIB):
-	export PATH="$(HOME)/.cargo/bin:$$PATH" && \
-	  cd rust && cargo build --release --lib
+	if [ -z "$(PREBUILT)" ]; then \
+	  export PATH="$(HOME)/.cargo/bin:$$PATH" && \
+	  cd rust && cargo build --release --lib; \
+	fi
 
+# Must not delete $(STATLIB): it may be the prebuilt library.
 C_clean:
-	rm -Rf $(SHLIB) $(STATLIB) $(OBJECTS)
+	rm -Rf $(SHLIB) $(OBJECTS)
 
 clean:
 	rm -Rf $(SHLIB) $(STATLIB) $(OBJECTS) rust/target
