@@ -24,7 +24,8 @@ test_that("lancedb_connect creates a connection to a temp directory", {
   con <- lancedb_connect(db_path)
 
   expect_s3_class(con, "lancedb_connection")
-  expect_equal(con$uri, normalizePath(db_path, mustWork = FALSE))
+  # The connection may retain the path spelling used before the directory existed.
+  expect_equal(normalizePath(con$uri), normalizePath(db_path))
   expect_output(print(con), "lancedb_connection")
 })
 
@@ -304,4 +305,23 @@ test_that("show_query on real table works", {
   expect_output(show_query(lazy), "WHERE")
   expect_output(show_query(lazy), "SELECT")
   expect_output(show_query(lazy), "LIMIT")
+})
+
+test_that("empty scans preserve typed columns and failed queries leave the table usable", {
+  con <- lancedb_connect(tempfile())
+  df <- data.frame(id = 1:3, score = c(1.5, 2.5, 3.5))
+  tbl <- lancedb_create_table(con, "items", df)
+  scan <- lancedb_scan(tbl)
+  empty <- filter.lancedb_lazy(scan, "id < 0")
+  frame <- collect.lancedb_lazy(empty)
+  expect_identical(names(frame), names(df))
+  expect_identical(frame$id, integer())
+  expect_identical(frame$score, double())
+  result <- collect.lancedb_lazy(empty, as = "arrow")
+  expect_equal(result$num_rows, 0)
+  expect_true(result$schema$Equals(collect.lancedb_lazy(scan, as = "arrow")$schema))
+
+  bad <- filter.lancedb_lazy(scan, "missing_column = 1")
+  expect_error(collect.lancedb_lazy(bad), "missing_column")
+  expect_equal(nrow(collect.lancedb_lazy(scan)), 3)
 })

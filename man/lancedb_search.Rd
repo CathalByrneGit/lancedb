@@ -23,7 +23,7 @@ lancedb_search(
 \arguments{
 \item{table}{A \code{lancedb_table} object.}
 
-\item{query_vector}{A numeric vector to use as the search query.}
+\item{query_vector}{A numeric vector or a numeric matrix with one query per row. Multiple rows add a zero-based query_index column to the results.}
 
 \item{nprobes}{Integer. Number of IVF partitions to search (default: 20).
 Higher values increase recall but reduce speed.}

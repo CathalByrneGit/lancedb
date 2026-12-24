@@ -147,3 +147,26 @@ The package uses a lazy evaluation model inspired by dbplyr:
 3. `collect()` serializes the plan, sends it to Rust, executes against LanceDB, and returns results via Arrow IPC
 
 All verb calls return **new** `lancedb_lazy` objects — the original is never mutated.
+
+## Inspect a plan and measure execution
+
+Use the same lazy query for both calls. Analysis runs the query, so it can
+be expensive on a large table.
+
+~~~r
+q <- lancedb_scan(tbl) |> dplyr::filter(id > 10)
+cat(lancedb_explain(q))
+cat(lancedb_analyze(q))
+~~~
+
+## Process batches in R
+
+The callback runs once per nonempty batch. Return FALSE to stop early.
+This example counts rows without keeping the whole result in R.
+
+~~~r
+total <- lancedb_stream(q, function(batch) {
+  message("Received ", batch$num_rows, " rows")
+  TRUE
+}, as = "arrow")
+~~~

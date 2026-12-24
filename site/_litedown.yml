@@ -8,7 +8,7 @@ site:
   manual:
     Connections and tables: [lancedb_connect, lancedb_list_tables, lancedb_open_table, lancedb_create_table, lancedb_drop_table, lancedb_schema, lancedb_count_rows, lancedb_head, lancedb_to_arrow, lancedb_table_exists, lancedb_rename_table, lancedb_create_empty_table, lancedb_clone_table, "print.lancedb_*"]
     Writing data: [lancedb_add, lancedb_update, lancedb_delete, lancedb_merge_insert]
-    Lazy queries: [lancedb_scan, lancedb_search, lancedb_fts_search, lancedb_hybrid_search, lancedb_select_exprs, lancedb_offset, lancedb_postfilter, lancedb_fast_search, lancedb_with_row_id, "*.lancedb_lazy"]
+    Lazy queries: [lancedb_scan, lancedb_explain, lancedb_stream, lancedb_rerank, lancedb_search, lancedb_fts_search, lancedb_hybrid_search, lancedb_select_exprs, lancedb_offset, lancedb_postfilter, lancedb_fast_search, lancedb_with_row_id, "*.lancedb_lazy"]
     Indexes: [lancedb_create_index, lancedb_list_indices, lancedb_drop_index, lancedb_index_stats]
     Schema evolution: [lancedb_add_columns, lancedb_alter_columns, lancedb_drop_columns]
     Versioning and maintenance: [lancedb_table_version, lancedb_tags, lancedb_list_versions, lancedb_checkout, lancedb_checkout_latest, lancedb_restore, lancedb_compact_files, lancedb_cleanup_old_versions, lancedb_optimize]

@@ -243,8 +243,8 @@ rust_cleanup_old_versions <- function(table, older_than_days) {
 #' @param search_config_json Character. JSON config for search parameters.
 #' @return Raw vector of Arrow IPC stream bytes.
 #' @noRd
-rust_execute_query <- function(table, mode, qvec, ops_json, search_config_json) {
-  .Call("wrap__rust_execute_query", table, mode, qvec, ops_json, search_config_json)
+rust_execute_query <- function(table, mode, qvec, ops_json, search_config_json, action) {
+  .Call("wrap__rust_execute_query", table, mode, qvec, ops_json, search_config_json, action)
 }
 
 # nolint end
@@ -307,4 +307,8 @@ rust_open_table_opts <- function(conn, name, storage_json) {
 #' @noRd
 rust_optimize <- function(table, action, older_than_days) {
   .Call("wrap__rust_optimize", table, action, older_than_days)
+}
+
+rust_query_next <- function(cursor, close) {
+  .Call("wrap__rust_query_next", cursor, close)
 }
