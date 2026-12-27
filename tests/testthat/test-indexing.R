@@ -292,3 +292,14 @@ test_that("jsonlite_to_json handles booleans", {
   expect_true(grepl("true", result))
   expect_true(grepl("false", result))
 })
+
+test_that("table statistics report live rows and indexes", {
+  con <- lancedb_connect(tempfile())
+  tbl <- lancedb_create_table(con, "items", data.frame(id = 1:5))
+  lancedb_create_index(tbl, "id", index_type = "btree")
+  stats <- lancedb_table_stats(tbl)
+  expect_equal(stats$num_rows, 5)
+  expect_equal(stats$num_indices, 1)
+  expect_gte(stats$fragment_stats$num_fragments, 1)
+  expect_error(lancedb_prewarm_data(tbl), "only supported in LanceDB Enterprise")
+})
