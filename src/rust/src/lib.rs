@@ -1170,8 +1170,69 @@ async fn stream_to_ipc_bytes(
 }
 
 // Macro to generate wrappers
+#[extendr]
+fn rust_table_stats(table: &LanceTable) -> Robj {
+    match get_runtime().block_on(table.inner.stats()) {
+        Ok(stats) => {
+            let fragments = stats.fragment_stats;
+            let lengths = fragments.lengths;
+            list!(
+                total_bytes = stats.total_bytes as f64,
+                num_rows = stats.num_rows as f64,
+                num_deleted_rows = stats.num_deleted_rows.map_or(f64::na(), |n| n as f64),
+                num_indices = stats.num_indices as f64,
+                fragment_stats = list!(
+                    num_fragments = fragments.num_fragments as f64,
+                    num_small_fragments = fragments.num_small_fragments as f64,
+                    lengths = list!(
+                        min = lengths.min as f64, max = lengths.max as f64,
+                        mean = lengths.mean as f64, p25 = lengths.p25 as f64,
+                        p50 = lengths.p50 as f64, p75 = lengths.p75 as f64,
+                        p99 = lengths.p99 as f64
+                    )
+                )
+            ).into()
+        }
+        Err(error) => error.to_string().into(),
+    }
+}
+
+fn maintenance_result(result: lancedb::Result<()>) -> Robj {
+    match result {
+        Ok(()) => ().into(),
+        Err(error) => error.to_string().into(),
+    }
+}
+
+#[extendr]
+fn rust_prewarm_index(table: &LanceTable, index_name: &str) -> Robj {
+    maintenance_result(get_runtime().block_on(table.inner.prewarm_index(index_name)))
+}
+
+#[extendr]
+fn rust_prewarm_data(table: &LanceTable, columns: Nullable<Vec<String>>) -> Robj {
+    let columns = match columns {
+        Nullable::Null => None,
+        Nullable::NotNull(columns) => Some(columns),
+    };
+    maintenance_result(get_runtime().block_on(table.inner.prewarm_data(columns)))
+}
+
+#[extendr]
+fn rust_wait_for_index(table: &LanceTable, index_names: Vec<String>, timeout: f64) -> Robj {
+    let Ok(timeout) = std::time::Duration::try_from_secs_f64(timeout) else {
+        return "Index wait timeout is out of range".into();
+    };
+    let names: Vec<&str> = index_names.iter().map(String::as_str).collect();
+    maintenance_result(get_runtime().block_on(table.inner.wait_for_index(&names, timeout)))
+}
+
 extendr_module! {
     mod lancedb;
+    fn rust_table_stats;
+    fn rust_prewarm_index;
+    fn rust_prewarm_data;
+    fn rust_wait_for_index;
     impl LanceConnection;
     impl LanceTable;
     fn rust_connect;

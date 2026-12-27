@@ -292,3 +292,30 @@ test_that("jsonlite_to_json handles booleans", {
   expect_true(grepl("true", result))
   expect_true(grepl("false", result))
 })
+
+test_that("table statistics report live rows and indexes", {
+  con <- lancedb_connect(tempfile())
+  tbl <- lancedb_create_table(con, "items", data.frame(id = 1:5))
+  lancedb_create_index(tbl, "id", index_type = "btree")
+  stats <- lancedb_table_stats(tbl)
+  expect_equal(stats$num_rows, 5)
+  expect_equal(stats$num_indices, 1)
+  expect_gte(stats$fragment_stats$num_fragments, 1)
+  expect_error(lancedb_prewarm_data(tbl), "only supported in LanceDB Enterprise")
+})
+
+test_that("an embedded index can be prewarmed by name", {
+  tbl <- make_indexing_table("prewarm")$tbl
+  lancedb_create_index(tbl, "category", index_type = "btree")
+  index_name <- lancedb_list_indices(tbl)$name
+  expect_length(index_name, 1)
+  expect_identical(lancedb_prewarm_index(tbl, index_name), tbl)
+})
+
+test_that("waiting for an existing embedded index returns the table", {
+  tbl <- make_indexing_table("wait")$tbl
+  lancedb_create_index(tbl, "category", index_type = "btree")
+  index_name <- lancedb_list_indices(tbl)$name
+  expect_length(index_name, 1)
+  expect_identical(lancedb_wait_for_index(tbl, index_name, timeout = 5), tbl)
+})

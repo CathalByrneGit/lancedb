@@ -91,3 +91,7 @@ importFrom(dplyr, filter, select, slice_head, arrange, collect, pull, show_query
 
 # Rust bindings
 useDynLib(lancedb, .registration = TRUE)
+export(lancedb_table_stats)
+export(lancedb_prewarm_index)
+export(lancedb_prewarm_data)
+export(lancedb_wait_for_index)

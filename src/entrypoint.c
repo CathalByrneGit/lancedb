@@ -49,6 +49,11 @@ SEXP wrap__rust_tag_version(SEXP table, SEXP tag);
 SEXP wrap__rust_checkout_tag(SEXP table, SEXP tag);
 SEXP wrap__rust_index_stats(SEXP table, SEXP name);
 
+SEXP wrap__rust_table_stats(SEXP);
+SEXP wrap__rust_prewarm_index(SEXP, SEXP);
+SEXP wrap__rust_prewarm_data(SEXP, SEXP);
+SEXP wrap__rust_wait_for_index(SEXP, SEXP, SEXP);
+
 static const R_CallMethodDef CallEntries[] = {
     {"wrap__rust_connect",                         (DL_FUNC) &wrap__rust_connect, 1},
     {"wrap__rust_connection_uri",                  (DL_FUNC) &wrap__rust_connection_uri, 1},
@@ -90,6 +95,10 @@ static const R_CallMethodDef CallEntries[] = {
     {"wrap__rust_tag_version", (DL_FUNC) &wrap__rust_tag_version, 2},
     {"wrap__rust_checkout_tag", (DL_FUNC) &wrap__rust_checkout_tag, 2},
     {"wrap__rust_index_stats", (DL_FUNC) &wrap__rust_index_stats, 2},
+    {"wrap__rust_table_stats", (DL_FUNC) &wrap__rust_table_stats, 1},
+    {"wrap__rust_prewarm_index", (DL_FUNC) &wrap__rust_prewarm_index, 2},
+    {"wrap__rust_prewarm_data", (DL_FUNC) &wrap__rust_prewarm_data, 2},
+    {"wrap__rust_wait_for_index", (DL_FUNC) &wrap__rust_wait_for_index, 3},
     {NULL, NULL, 0}
 };
 
