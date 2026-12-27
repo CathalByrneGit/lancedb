@@ -303,3 +303,19 @@ test_that("table statistics report live rows and indexes", {
   expect_gte(stats$fragment_stats$num_fragments, 1)
   expect_error(lancedb_prewarm_data(tbl), "only supported in LanceDB Enterprise")
 })
+
+test_that("an embedded index can be prewarmed by name", {
+  tbl <- make_indexing_table("prewarm")$tbl
+  lancedb_create_index(tbl, "category", index_type = "btree")
+  index_name <- lancedb_list_indices(tbl)$name
+  expect_length(index_name, 1)
+  expect_identical(lancedb_prewarm_index(tbl, index_name), tbl)
+})
+
+test_that("waiting for an existing embedded index returns the table", {
+  tbl <- make_indexing_table("wait")$tbl
+  lancedb_create_index(tbl, "category", index_type = "btree")
+  index_name <- lancedb_list_indices(tbl)$name
+  expect_length(index_name, 1)
+  expect_identical(lancedb_wait_for_index(tbl, index_name, timeout = 5), tbl)
+})
