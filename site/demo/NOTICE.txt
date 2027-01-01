@@ -1,0 +1,40 @@
+Third-party software served by the lancedb Playground
+=====================================================
+
+lancedb for R is MIT licensed: https://github.com/CathalByrneGit/lancedb
+
+unkernel/   Linux compiled to WebAssembly, by Pooya Parsa.
+            Linux kernel and BusyBox: GPL-2.0. unkernel: GPL-2.0-or-later;
+            its JavaScript SDK: MIT. See unkernel/LICENSE.txt,
+            unkernel/LICENSE-MIT.txt and unkernel/THIRD-PARTY.txt.
+            Source: https://github.com/pithings/unkernel (the version is in
+            tools/demo/unkernel-version.txt in the lancedb repository)
+
+disk/       An arm64 file system image holding:
+
+            R (GPL-2 or GPL-3) and the R packages arrow (Apache-2.0), dplyr,
+            jsonlite, rlang, cli, glue, lifecycle, magrittr, pillar, R6,
+            tibble, tidyselect, vctrs, purrr, withr, generics, pkgconfig, utf8
+            (MIT or Apache-2.0), assertthat (GPL-3), bit and bit64 (GPL-2 or
+            GPL-3).
+
+            Apache Arrow C++ (Apache-2.0) with the libraries it links to,
+            including the AWS, Azure and Google Cloud C++ SDKs (Apache-2.0 or
+            MIT), OpenSSL (Apache-2.0), Protocol Buffers, gRPC, Abseil, ORC,
+            Thrift and compression libraries, glibc (LGPL-2.1 or later), GCC
+            runtime libraries (GPL-3 with the runtime exception), readline
+            (GPL-3), ncurses, ICU, PCRE2, libiconv, BLAS and LAPACK, each under
+            its own licence.
+
+            These are unmodified conda-forge builds. The exact build of each is
+            listed in tools/demo/conda-linux-aarch64.lock in the lancedb
+            repository. Every conda-forge package file carries its licence text
+            and its recipe, which names the source archive it was built from.
+
+            LanceDB and Lance (Apache-2.0), compiled into the lancedb package
+            without cloud storage, together with the Rust crates they depend on,
+            among them Apache Arrow and DataFusion (Apache-2.0) and Tokio (MIT).
+            The full list of crates and exact versions is src/rust/Cargo.lock in
+            the lancedb repository; each crate's source and licence is published
+            at https://crates.io.
+            LanceDB: https://github.com/lancedb/lancedb
