@@ -20,6 +20,9 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     continue-on-error: ${{ matrix.experimental || false }}
+    env:
+      # Rust 1.101.0 builds a crashing Windows library (see R-CMD-check.yaml).
+      RUSTUP_TOOLCHAIN: ${{ matrix.os == 'windows-latest' && '1.100.1' || 'stable' }}
     strategy:
       fail-fast: false
       matrix:
@@ -34,8 +37,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: dtolnay/rust-toolchain@stable
+      # libR-sys asks the local R where its headers and library are.
+      - uses: r-lib/actions/setup-r@v2
         with:
+          r-version: release
+          use-public-rspm: true
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUSTUP_TOOLCHAIN }}
           targets: ${{ matrix.triple }}
 
       - uses: Swatinem/rust-cache@v2

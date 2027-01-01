@@ -8,6 +8,9 @@ query API: build a query with verbs, run it with `collect()`.
 
 > Community package, not an official LanceDB SDK.
 
+**Try it in your browser:** the [Playground](https://cathalbyrnegit.github.io/lancedb/demo.html)
+shows real output, and runs R and lancedb live where the browser allows it.
+
 ## Installation
 
 ```r

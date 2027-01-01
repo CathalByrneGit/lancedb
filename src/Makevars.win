@@ -16,7 +16,7 @@ $(STATLIB):
 	mkdir -p $(LIBDIR)/libgcc_mock
 	if [ -z "$(PREBUILT)" ]; then \
 	  export PATH="$(HOME)/.cargo/bin:$$PATH" && \
-	  cd rust && cargo build --release --lib --target=$(TARGET); \
+	  cd rust && cargo build --release --lib --target=$(TARGET) $(LANCEDB_CARGO_FLAGS); \
 	fi
 
 C_clean:

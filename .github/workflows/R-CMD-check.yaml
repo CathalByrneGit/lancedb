@@ -35,6 +35,9 @@ jobs:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
       NOT_CRAN: true
+      # Rust 1.101.0 builds a Windows library that crashes R with an access
+      # violation when it creates an index; 1.100.1 passes the same code.
+      RUSTUP_TOOLCHAIN: ${{ matrix.config.os == 'windows-latest' && '1.100.1' || 'stable' }}
       # CI only checks correctness, so skip link-time optimisation.
       CARGO_PROFILE_RELEASE_LTO: "false"
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
@@ -43,8 +46,9 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: ${{ env.RUSTUP_TOOLCHAIN }}
           # lancedb's build needs a recent rustc; on Windows R builds
           # against the MinGW (GNU) target.
           targets: ${{ runner.os == 'Windows' && 'x86_64-pc-windows-gnu' || '' }}

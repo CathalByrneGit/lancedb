@@ -2,8 +2,14 @@
 # settings (footer include, numbered sections) as well as the additions below.
 site:
   # No webR playground: lancedb links a compiled Rust engine and is not
-  # published as a WASM binary, so an in-browser editor could not load it.
+  # published as a WASM binary. demo.Rmd runs it on a Linux guest instead.
   exclude: ["code.Rmd", "playground"]
+  # Menu labels. Only the Playground is new; the rest repeat the derived titles.
+  nav:
+    index: ""
+    demo: Playground
+    articles: Articles
+    manual: Manual
   # Reference index grouped by topic (matched against Rd file stems/aliases).
   manual:
     Connections and tables: [lancedb_connect, lancedb_list_tables, lancedb_open_table, lancedb_create_table, lancedb_drop_table, lancedb_schema, lancedb_count_rows, lancedb_head, lancedb_to_arrow, lancedb_table_exists, lancedb_rename_table, lancedb_create_empty_table, lancedb_clone_table, "print.lancedb_*"]

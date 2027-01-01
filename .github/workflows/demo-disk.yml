@@ -1,0 +1,61 @@
+name: demo-disk
+
+# Builds the Playground's files (disk image, kernel, recorded output) on an
+# arm64 runner and uploads them as the artifact `demo-files`.
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  disk:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Reuse files built from the same sources
+        id: out
+        uses: actions/cache@v4
+        with:
+          path: demo-out
+          key: demo-files-${{ hashFiles('src/**', 'R/**', 'DESCRIPTION', 'NAMESPACE', 'tools/demo/**', 'site/demo.Rmd', 'site/demo/session.js') }}
+
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.out.outputs.cache-hit != 'true'
+
+      - uses: Swatinem/rust-cache@v2
+        if: steps.out.outputs.cache-hit != 'true'
+        with:
+          workspaces: src/rust -> ../../../cargo-target
+          cache-on-failure: true
+
+      - uses: arduino/setup-protoc@v3
+        if: steps.out.outputs.cache-hit != 'true'
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: actions/setup-node@v4
+        if: steps.out.outputs.cache-hit != 'true'
+        with:
+          node-version: '24'
+
+      - name: Build
+        if: steps.out.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL --retry 5 https://micro.mamba.pm/api/micromamba/linux-aarch64/latest \
+            | tar xj -C "$RUNNER_TEMP" bin/micromamba
+          sudo chown "$USER" /opt
+          CARGO_TARGET_DIR="$(dirname "$GITHUB_WORKSPACE")/cargo-target" \
+          MICROMAMBA="$RUNNER_TEMP/bin/micromamba" \
+            tools/demo/build-disk.sh demo-out
+
+      # Also after a failed check, so the disk can be debugged elsewhere.
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: demo-files
+          path: demo-out

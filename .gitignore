@@ -24,3 +24,10 @@ Thumbs.db
 # litedown site: only the config is source; the rest is build output
 site/*
 !site/_litedown.yml
+!site/demo.Rmd
+!site/demo/
+site/demo/disk/
+site/demo/unkernel/
+site/demo/recorded.json
+__pycache__/
+/demo-out/
