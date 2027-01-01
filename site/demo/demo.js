@@ -24,7 +24,7 @@ const cells = [...document.querySelectorAll("pre > code.language-r")].map((code,
   const text = code.textContent.replace(/\n$/, "");
   const label = el("p", { className: "demo-label", textContent: "Recorded output", hidden: true });
   const out = el("pre", { className: "demo-out", hidden: true, tabIndex: 0, ariaLabel: `Output, block ${i + 1}` });
-  const cell = { label, out, recorded: null, box: el("div", { className: "demo-cell" }) };
+  const cell = { label, out, code: text, recorded: null, box: el("div", { className: "demo-cell" }) };
   const pre = code.parentElement;
   if (!supported) {
     pre.replaceWith(cell.box);
@@ -36,7 +36,11 @@ const cells = [...document.querySelectorAll("pre > code.language-r")].map((code,
     Object.assign(cell, { edit, run });
     edit.setAttribute("autocorrect", "off");
     fit();
-    edit.addEventListener("input", fit);
+    edit.addEventListener("input", () => {
+      fit();
+      // Recorded output belongs to the code as published, not to an edit of it.
+      if (cell !== current && cell.box.dataset.source !== "live") showRecorded(cell);
+    });
     edit.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); enqueue([cell]); }
     });
@@ -49,11 +53,12 @@ const cells = [...document.querySelectorAll("pre > code.language-r")].map((code,
 
 // Shows the recorded output of a block, or nothing if there is none for it.
 function showRecorded(cell) {
+  const output = !cell.edit || cell.edit.value === cell.code ? cell.recorded : null;
   delete cell.box.dataset.source;
   cell.out.classList.remove("demo-error");
-  cell.out.textContent = cell.recorded ?? "";
-  cell.out.hidden = cell.label.hidden = !cell.recorded;
-  if (cell.recorded) cell.box.dataset.source = "recorded";
+  cell.out.textContent = output ?? "";
+  cell.out.hidden = cell.label.hidden = !output;
+  if (output) cell.box.dataset.source = "recorded";
 }
 
 fetch(new URL("recorded.json", base)).then((r) => r.json()).then((recorded) => {

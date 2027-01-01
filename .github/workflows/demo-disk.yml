@@ -6,10 +6,6 @@ name: demo-disk
 on:
   workflow_call:
   workflow_dispatch:
-  # TEMPORARY: until the site workflow calls this one.
-  push:
-    branches: ['claude/**']
-    paths: ['src/**', 'R/**', 'DESCRIPTION', 'NAMESPACE', 'tools/demo/**', 'site/demo.Rmd', 'site/demo/session.js', '.github/workflows/demo-disk.yml']
 
 permissions:
   contents: read

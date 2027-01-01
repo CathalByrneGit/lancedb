@@ -143,6 +143,62 @@ tests['when R stops the page says so and restarts'] = async () => {
   await t.context.close();
 };
 
+tests['an edited block shows no recorded output'] = async () => {
+  const t = await open();
+  const cell = t.page.locator('.demo-cell').first();
+  const code = await cell.locator('textarea').inputValue();
+  const shown = async () => (await outputs(t.page))[0].text;
+  await cell.locator('textarea').fill('1 + 1');
+  assert.equal(await shown(), null, 'recorded output stays under edited code');
+  await cell.locator('textarea').fill(code);
+  assert.equal(await shown(), recorded[0].output);
+  // ...and it does not come back when R is restarted.
+  await cell.locator('textarea').fill('1 + 1');
+  await t.page.click('#demo-bar button:has-text("Start R")');
+  await t.page.waitForFunction(() => /R is ready/.test(document.querySelector('#demo-bar').textContent), null, SLOW);
+  await t.page.click('#demo-bar button:has-text("Restart")');
+  assert.equal(await shown(), null);
+  await checkPage(t);
+  await t.context.close();
+};
+
+tests['errors are shown and the session carries on'] = async () => {
+  const t = await open();
+  const nth = (i) => t.page.locator('.demo-cell').nth(i);
+  const run = async (i) => {
+    await nth(i).locator('button:has-text("Run")').click();
+    await t.page.waitForFunction((k) => document.querySelectorAll('.demo-cell')[k].dataset.source === 'live', i, SLOW);
+    return nth(i).locator('.demo-out').textContent();
+  };
+  assert.match(await run(1), /Error/, 'a block run before the ones it needs');
+  await nth(2).locator('textarea').fill('library(lancedb)\nlancedb_connect("s3://bucket/path")');
+  assert.match(await run(2), /without cloud storage/);
+  assert.equal(await run(0), recorded[0].output);
+  await checkPage(t);
+  await t.context.close();
+};
+
+tests['running out of memory is reported and the page recovers'] = async () => {
+  const t = await open();
+  const cell = t.page.locator('.demo-cell').first();
+  await cell.locator('textarea').fill('x <- list(); repeat x[[length(x) + 1]] <- runif(1e7)');
+  await cell.locator('button:has-text("Run")').click();
+  await t.page.waitForFunction(() => /R stopped/.test(document.querySelector('#demo-bar').textContent)
+    || /cannot allocate/i.test(document.querySelector('.demo-cell .demo-out').textContent), null, SLOW);
+  console.log('     memory:', (await t.page.textContent('.demo-status')).slice(0, 200),
+    '|', (await t.page.locator('.demo-cell .demo-out').first().textContent()).slice(0, 120));
+  if (await t.page.locator('#demo-bar button:has-text("Try again")').count()) {
+    await t.page.click('#demo-bar button:has-text("Try again")');
+    await t.page.waitForFunction(() => /R is ready/.test(document.querySelector('#demo-bar').textContent), null, SLOW);
+  } else {
+    await cell.locator('textarea').fill('rm(x)');
+    await cell.locator('button:has-text("Run")').click();
+    await t.page.waitForFunction(() => !!document.querySelector('.demo-cell[data-source="live"]'), null, SLOW);
+  }
+  await checkPage(t);
+  await t.context.close();
+};
+
 (async () => {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   origin = `http://127.0.0.1:${server.address().port}`;
