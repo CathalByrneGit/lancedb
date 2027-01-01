@@ -38,8 +38,13 @@ fi
 
 echo "== lancedb, without cloud storage"
 lib=$work/rlib; rm -rf "$lib"; mkdir -p "$lib"
+# Every byte of the library is downloaded by visitors, so this build (only this
+# one) optimises for size and lets the linker drop unused code.
+printf 'LDFLAGS += -Wl,--gc-sections -Wl,--exclude-libs,ALL\n' > "$work/Makevars.size"
 # --preclean: never pick up objects left by a build against another R.
 (cd "$repo" && PATH="$prefix/bin:$PATH" \
+  R_MAKEVARS_USER="$work/Makevars.size" \
+  CARGO_PROFILE_RELEASE_OPT_LEVEL=z CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1 \
   LANCEDB_BUILD_FROM_SOURCE=true LANCEDB_CARGO_FLAGS=--no-default-features \
   CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$work/cargo-target}" \
   "$prefix/bin/R" CMD INSTALL --preclean --no-docs --no-test-load \
