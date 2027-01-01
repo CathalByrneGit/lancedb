@@ -19,12 +19,15 @@ jobs:
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       NOT_CRAN: true
+      # configure and Makevars run plain `cargo`; make sure it is this one.
+      RUSTUP_TOOLCHAIN: "1.100.1"
       RUST_BACKTRACE: full
       CARGO_PROFILE_RELEASE_LTO: "false"
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      # Experiment: the last Rust that passed on Windows. 1.101.0 crashes.
+      - uses: dtolnay/rust-toolchain@1.100.1
         with:
           targets: x86_64-pc-windows-gnu
       - name: Share one Cargo target directory
