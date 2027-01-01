@@ -28,7 +28,7 @@ $(SHLIB): $(STATLIB)
 $(STATLIB):
 	if [ -z "$(PREBUILT)" ]; then \
 	  export PATH="$(HOME)/.cargo/bin:$$PATH" && \
-	  cd rust && cargo build --release --lib; \
+	  cd rust && cargo build --release --lib $(LANCEDB_CARGO_FLAGS); \
 	fi
 
 # Must not delete $(STATLIB): it may be the prebuilt library.

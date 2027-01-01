@@ -312,3 +312,8 @@ rust_optimize <- function(table, action, older_than_days) {
 rust_query_next <- function(cursor, close) {
   .Call("wrap__rust_query_next", cursor, close)
 }
+
+#' @noRd
+rust_has_cloud <- function() {
+  .Call("wrap__rust_has_cloud")
+}

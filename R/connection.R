@@ -30,6 +30,10 @@ lancedb_connect <- function(uri, storage_options = NULL,
   if (!grepl("^[A-Za-z][A-Za-z0-9+.-]+://", uri)) {
     uri <- normalizePath(uri, mustWork = FALSE)
   }
+  if (grepl("^(s3|s3a|gs|az|azure|abfs|abfss)(\\+[a-z]+)?://", uri) && !rust_has_cloud()) {
+    stop("This build of lancedb is without cloud storage, so it cannot open ",
+         uri, ". Reinstall without `--no-default-features`.", call. = FALSE)
+  }
   if (!is.null(read_consistency_interval)) {
     stopifnot(is.numeric(read_consistency_interval),
               length(read_consistency_interval) == 1,

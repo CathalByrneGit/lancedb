@@ -34,6 +34,12 @@ fn rust_connect(uri: &str) -> ExternalPtr<LanceConnection> {
     ExternalPtr::new(LanceConnection { inner: conn })
 }
 
+/// Whether this build includes object-storage support.
+#[extendr]
+fn rust_has_cloud() -> bool {
+    cfg!(feature = "cloud")
+}
+
 /// Connect with storage options and an optional read-consistency interval.
 /// `storage_json`: JSON object of string options (e.g. region, endpoint).
 /// `read_consistency_secs`: 0 = always check for new versions; NULL = default.
@@ -1237,6 +1243,7 @@ extendr_module! {
     impl LanceTable;
     fn rust_connect;
     fn rust_connect_opts;
+    fn rust_has_cloud;
     fn rust_open_table_opts;
     fn rust_optimize;
     fn rust_connection_uri;
