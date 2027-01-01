@@ -1,0 +1,88 @@
+---
+title: "Playground"
+---
+
+Try lancedb on a small table of planning applications. The applications and their vectors are **made up**: each vector is just 8 random numbers standing in for a text embedding. Run the blocks in order.
+
+<div id="demo-bar"></div>
+
+## Create a table
+
+```r
+library(lancedb)
+library(dplyr)
+set.seed(1)
+
+works <- c("rear extension", "attic conversion", "new dwelling", "solar panels",
+           "garage", "shopfront", "bay window", "granny flat")
+places <- c("Carlow", "Cork", "Galway", "Kerry", "Mayo")
+
+apps <- data.frame(
+  id     = 1:200,
+  county = sample(places, 200, replace = TRUE),
+  text   = paste(sample(works, 200, replace = TRUE), "at site", 1:200),
+  status = sample(c("granted", "refused", "pending"), 200, replace = TRUE)
+)
+apps$vector <- lapply(1:200, function(i) round(runif(8), 3))
+
+con <- lancedb_connect(tempfile())
+tbl <- lancedb_create_table(con, "applications", apps)
+lancedb_count_rows(tbl)
+```
+
+## Filter
+
+Nothing runs until `collect()`.
+
+```r
+lancedb_scan(tbl) |>
+  filter(county == "Cork", status == "refused") |>
+  select(id, county, text) |>
+  collect() |>
+  arrange(id) |>
+  head()
+```
+
+## Search by vector
+
+The five applications closest to a query vector.
+
+```r
+query <- rep(0.5, 8)
+
+hits <- lancedb_search(tbl, query) |>
+  slice_head(n = 5) |>
+  collect()
+data.frame(hits[, c("id", "county", "text")], distance = round(hits$`_distance`, 3))
+```
+
+## Search by words
+
+Build a full-text index, then search the text.
+
+```r
+lancedb_create_index(tbl, "text", index_type = "fts")
+
+found <- lancedb_fts_search(tbl, "attic") |>
+  slice_head(n = 5) |>
+  collect()
+data.frame(found[, c("id", "county", "text")])
+```
+
+## Update, then look back
+
+Every change makes a new version. Older versions stay readable.
+
+```r
+count_pending <- function() lancedb_count_rows(tbl, "status = 'pending'")
+count_pending()
+
+lancedb_update(tbl, values = list(status = "'granted'"), where = "status = 'pending'")
+count_pending()
+
+lancedb_checkout(tbl, 1)        # the table as first created
+count_pending()
+
+lancedb_checkout_latest(tbl)
+count_pending()
+```

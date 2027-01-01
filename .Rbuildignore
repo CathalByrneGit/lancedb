@@ -9,3 +9,6 @@
 ^pkgdown$
 ^\.lintr$
 ^site$
+^tools/demo$
+^\.superpowers$
+^demo-out$
