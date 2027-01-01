@@ -2,7 +2,8 @@ name: R-CMD-check
 
 on:
   push:
-    branches: [main, develop, 'claude/**']
+    # TEMPORARY on this branch: only windows-trace runs while debugging.
+    branches: [main, develop]
   pull_request:
     branches: [main, develop]
   workflow_dispatch:
