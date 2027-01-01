@@ -3,6 +3,10 @@
 // an error ends the session. Writes OUT/recorded.json (what the page shows
 // where it cannot run live) and records which disk pieces are read, so the page
 // can fetch them ahead. Usage: node check.mjs UNKERNEL_NODE_ENTRY OUT
+import { readFileSync, statSync, writeFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+import { gunzipSync } from "node:zlib";
+
 const [entry, out] = process.argv.slice(2);
 const { createKernel } = await import(pathToFileURL(entry));
 const src = readFileSync(new URL("../../site/demo/session.js", import.meta.url));

@@ -57,7 +57,9 @@ jobs:
           MICROMAMBA="$RUNNER_TEMP/bin/micromamba" \
             tools/demo/build-disk.sh demo-out
 
+      # Also after a failed check, so the disk can be debugged elsewhere.
       - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
         with:
           name: demo-files
           path: demo-out
